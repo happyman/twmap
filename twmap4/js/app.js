@@ -63,18 +63,112 @@ const pointPopupOverlay = new ol.Overlay({
 });
 map.addOverlay(pointPopupOverlay);
 
-// Delegated handler: links to /gen/ open in _top when not logged in (OAuth iframe restriction)
+// Delegated handler: links to /gen/ open in _top when not logged in (OAuth iframe restriction);
+// 點按 popup 內的非互動區（文字/空白）則把 popup 移到畫面中央，方便點到右上角的關閉 ×
 if (pointPopup) {
+  var popupTapStart = null;
+  var suppressNextCenterClick = false;
+
+  function isPopupInteractive(target) {
+    return !!(target && target.closest &&
+      target.closest('a, button, input, select, textarea, label'));
+  }
+
   pointPopup.addEventListener('click', function (e) {
     var a = e.target.closest('a');
-    if (!a) return;
-    var href = a.getAttribute('href') || '';
-    if (href.indexOf('/gen/') !== -1 && (typeof login_role === 'undefined' || login_role != 1)) {
-      e.preventDefault();
-      e.stopPropagation();
-      window.open(href, '_top');
+    if (a) {
+      var href = a.getAttribute('href') || '';
+      if (href.indexOf('/gen/') !== -1 && (typeof login_role === 'undefined' || login_role != 1)) {
+        e.preventDefault();
+        e.stopPropagation();
+        window.open(href, '_top');
+      }
+      return;
+    }
+    // 連結/按鈕等互動元素維持原有行為，不觸發置中
+    if (isPopupInteractive(e.target)) {
+      return;
+    }
+    // pointerup 的 tap 判定已置中，吞掉隨後的合成 click 避免重複動畫
+    if (suppressNextCenterClick) {
+      suppressNextCenterClick = false;
+      return;
+    }
+    centerPointPopup();
+  });
+
+  // Tap 判定（pointerdown/up）：真機上 tap 後的 click 合成不可靠（可能被捲動/拖曳吞掉），
+  // 改由 pointerup 直接判定：位移 ≤12px 且停留 ≤600ms 視為點按；捲動/拖曳則不觸發。
+  // 非互動區的 pointerdown 同時 stopPropagation，避免 OL 拖曳從 popup 上開始拖地圖。
+  pointPopup.addEventListener('pointerdown', function (e) {
+    suppressNextCenterClick = false;
+    if (isPopupInteractive(e.target)) {
+      popupTapStart = null;
+      return;
+    }
+    popupTapStart = { x: e.clientX, y: e.clientY, t: Date.now() };
+    e.stopPropagation();
+  });
+  pointPopup.addEventListener('pointerup', function (e) {
+    if (!popupTapStart) {
+      return;
+    }
+    var start = popupTapStart;
+    popupTapStart = null;
+    if (isPopupInteractive(e.target)) {
+      return;
+    }
+    var moved = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+    if (moved <= 12 && Date.now() - start.t <= 600) {
+      suppressNextCenterClick = true;
+      centerPointPopup();
     }
   });
+  pointPopup.addEventListener('pointercancel', function () {
+    popupTapStart = null;
+  });
+
+  // popup 本身是捲動容器，絕對定位的關閉 × 會跟著內容捲走；
+  // 依 scrollTop 補償 top，讓 × 永遠停留在可見的上緣，捲動中也點得到
+  pointPopup.addEventListener('scroll', function () {
+    var closeBtn = pointPopup.querySelector('.popup-close');
+    if (closeBtn) {
+      closeBtn.style.top = (pointPopup.scrollTop + 2) + 'px';
+    }
+  });
+}
+
+// 把 popup 平移到畫面正中央：popup 仍錨定在原座標（箭頭/圖釘不變），
+// 只調整地圖中心，使 popup 本身落在 viewport 中央，關閉 × 也回到可點範圍
+function centerPointPopup() {
+  if (!pointPopup || pointPopup.classList.contains('hidden')) {
+    return;
+  }
+  var pos = pointPopupOverlay.getPosition();
+  if (!pos) {
+    return;
+  }
+  var size = map.getSize();
+  var anchorPx = map.getPixelFromCoordinate(pos);
+  if (!size || !anchorPx) {
+    return;
+  }
+  var vw = size[0];
+  var vh = size[1];
+  var off = pointPopupOverlay.getOffset() || [0, 0];
+  // positioning=bottom-center、offset=[0,-16]：popup 水平中心 = anchorX+offX，
+  // popup 底部 = anchorY+offY，垂直中心 = 底部 - popup 高度一半
+  var desiredX = vw / 2 - off[0];
+  var desiredY = vh / 2 + pointPopup.offsetHeight / 2 - off[1];
+  var dx = desiredX - anchorPx[0];
+  var dy = desiredY - anchorPx[1];
+  if (Math.abs(dx) < 2 && Math.abs(dy) < 2) {
+    return; // 已經接近中央，避免無謂的動畫
+  }
+  var newCenter = map.getCoordinateFromPixel([vw / 2 - dx, vh / 2 - dy]);
+  if (newCenter) {
+    map.getView().animate({ center: newCenter, duration: 300 });
+  }
 }
 
 // Center pin — floating marker at map center, shown when popup is active
@@ -654,8 +748,11 @@ function showPointPopup(point, lon, lat) {
 
   pointPopupOverlay.setPosition(ol.proj.fromLonLat([lon, lat]));
   pointPopup.classList.remove('hidden');
+  pointPopup.title = '點按移至中央';
   showCenterPin(lon, lat);
-  map.getView().animate({ center: ol.proj.fromLonLat([lon, lat]), duration: 300 });
+  // 置中物件是 info window 本身、不是點位：點在中央時 popup 向上展開常
+  // 超出畫面上緣看不到全貌，改為讓 popup 直接落在畫面中央（點位在下方）
+  centerPointPopup();
 }
 
 function fetchElevAndAdmin(lon, lat, rows) {
@@ -714,7 +811,10 @@ function renderLocationPopup(lon, lat, zoom, rows) {
   ].join('');
   pointPopupOverlay.setPosition(ol.proj.fromLonLat([lon, lat]));
   pointPopup.classList.remove('hidden');
+  pointPopup.title = '點按移至中央';
   showCenterPin(lon, lat);
+  // 與點位 popup 一致：打開時直接讓 info window 置中，不讓上緣溢出畫面
+  centerPointPopup();
 }
 
 function showLocationInfo(lon, lat) {
@@ -778,6 +878,7 @@ function closePointPopup() {
     pointPopup.classList.add('hidden');
     pointPopupOverlay.setPosition(undefined);
     pointPopup.innerHTML = '';
+    pointPopup.title = '';
   }
   hideCenterPin();
 }

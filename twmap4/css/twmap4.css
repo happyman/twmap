@@ -54,6 +54,9 @@
 html, body {
   margin: 0;
   height: 100%;
+  /* 地圖 app 版面固定：禁止頁面捲動/下拉刷新把底部工具列捲出畫面 */
+  overflow: hidden;
+  overscroll-behavior: none;
   font-family: Arial, "Microsoft JhengHei", sans-serif;
   background: #f3f3f3;
 }
@@ -61,7 +64,11 @@ html, body {
 #app-shell {
   display: flex;
   flex-direction: column;
+  /* Mobile 瀏覽器 100vh 含下方網址列高度，比可見畫面高，會把地圖底部
+     （≤960px 時的繪圖工具列 bottom:8px）推到瀏覽器 UI 後面點不到；
+     dvh 隨可見 viewport 變化（網址列收合/展開時同步），舊瀏覽器用 vh 備援 */
   height: 100vh;
+  height: 100dvh;
 }
 
 #toolbar {
@@ -235,6 +242,14 @@ input[type="range"] {
   flex: 1;
   width: 100%;
   min-height: 400px;
+}
+
+@media (max-height: 500px) {
+  /* 短螢幕（如手機橫向）：400px 下限會讓 map-wrap 溢出 shell，
+     底部工具列被推到畫面外，因此放寬下限讓它可以收縮 */
+  #map-wrap {
+    min-height: 0;
+  }
 }
 
 #map {
@@ -798,20 +813,53 @@ input[type="range"] {
 
 #point-popup {
   position: relative;
-  max-width: 340px;
-  max-height: min(85vh, 560px);
+  /* border-box：max-width/height 含 padding+border，避免實際尺寸比設定大一圈 */
+  box-sizing: border-box;
+  max-width: 262px;
+  max-height: min(70vh, 480px);
   overflow: auto;
   scrollbar-width: none;
-  padding: 12px 14px;
+  padding: 10px 12px;
   background: #ffffff;
   color: #0f172a;
   border: 1px solid #cbd5e1;
   border-radius: 12px;
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
   z-index: 20;
-  line-height: 1.6;
-  font-size: 14px;
+  line-height: 1.5;
+  font-size: 13px;
   pointer-events: auto;
+  /* 點按非互動區會把 popup 移到畫面中央（見 app.js centerPointPopup） */
+  cursor: pointer;
+  /* 手指在 popup 上垂直捲動內容，不要被地圖拖曳或瀏覽器手勢吞掉 */
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 760px) {
+  /* Mobile 再縮小：舊版 340px/85vh 在手機上幾乎占滿整屏 */
+  #point-popup {
+    max-width: min(74vw, 248px);
+    max-height: min(52vh, 420px);
+    padding: 8px 10px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    border-radius: 10px;
+  }
+
+  #point-popup .popup-header {
+    font-size: 15px;
+    margin-bottom: 6px;
+  }
+
+  #point-popup .popup-story {
+    font-size: 12px;
+    margin: 6px 0;
+  }
+
+  #point-popup .popup-meta {
+    margin-bottom: 6px;
+  }
 }
 
 #point-popup::-webkit-scrollbar {
@@ -841,21 +889,26 @@ input[type="range"] {
 
 #point-popup .popup-header {
   margin: 0 0 8px;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
-  padding-right: 24px;
+  padding-right: 36px;
 }
 
 #point-popup .popup-close {
   position: absolute;
-  top: 8px;
-  right: 10px;
+  top: 2px;
+  right: 2px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: none;
   border: none;
   color: #94a3b8;
-  font-size: 20px;
+  font-size: 22px;
   cursor: pointer;
-  padding: 0 4px;
+  padding: 0;
   line-height: 1;
 }
 
@@ -1184,7 +1237,8 @@ input[type="range"] {
 
   #buttons {
     top: auto;
-    bottom: 8px;
+    /* 手勢列/安全區機型再往上留邊距，一般機型 inset 為 0 與原本一致 */
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
     left: 50%;
     transform: translateX(-50%);
   }
@@ -1204,7 +1258,7 @@ input[type="range"] {
   }
 
   #buttons {
-    bottom: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
     gap: 3px;
     padding: 2px;
   }

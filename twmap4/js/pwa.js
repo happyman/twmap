@@ -84,7 +84,9 @@ if (isStandaloneMode()) {
   hideInstallBtn();
 } else if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js').then(function (registration) {
+    // updateViaCache:'none'：每次載入都向伺服器檢查 sw.js 新版，不吃 HTTP 快取，
+    // 確保前景的 SW 版次更新（舊快取清除）能及時發生
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (registration) {
       if (registration && typeof registration.scope === 'string') {
         console.log('TWMap service worker registered at', registration.scope);
       }
