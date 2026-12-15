@@ -6,6 +6,10 @@ const olMapApiAdapter = {
 
     const map = new ol.Map({
       target: options.target,
+      // 版權資訊統一由 mapinfo.js 的 #map-attribution 顯示，只加 Zoom/Rotate，
+      // 不加預設的 Attribution control，避免向量版出現重複的右下角「i」按鈕
+      //（OL 10.11 全域 ol.control.defaults 不是函式，不能用 defaults({attribution:false})）
+      controls: new ol.Collection([new ol.control.Zoom(), new ol.control.Rotate()]),
       layers: [],
       view: new ol.View({
         center: ol.proj.fromLonLat(options.center || [121.5654, 25.0330]),

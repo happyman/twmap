@@ -7,15 +7,15 @@
   }
 
   var copyrights = {
-    osm: '&copy; <a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a> contributors, CC-BY-SA',
-    moi_osm_twmap: '&copy; <a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a> contributors, CC-BY-SA <a href="http://rudy.basecamp.tw/taiwan_topo.html" target="_blank">魯地圖</a>',
-    bochengsiong: '&copy; <a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a> contributors, CC-BY-SA <a href="http://rudy.basecamp.tw/taiwan_topo.html" target="_blank">魯地圖</a>',
-    rudy: '&copy; <a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a> contributors, CC-BY-SA <a href="http://rudy.basecamp.tw/taiwan_topo.html" target="_blank">魯地圖</a>',
-    rudy_en: '&copy; <a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a> contributors, CC-BY-SA <a href="http://rudy.basecamp.tw/taiwan_topo.html" target="_blank">魯地圖</a>',
-    rudy_bn: '&copy; <a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a> contributors, CC-BY-SA <a href="http://rudy.basecamp.tw/taiwan_topo.html" target="_blank">魯地圖</a>',
-    rudy_dn: '&copy; <a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a> contributors, CC-BY-SA <a href="http://rudy.basecamp.tw/taiwan_topo.html" target="_blank">魯地圖</a>',
-    rudy_tn: '&copy; <a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a> contributors, CC-BY-SA <a href="http://rudy.basecamp.tw/taiwan_topo.html" target="_blank">魯地圖</a>',
-    rudy_vector: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors, CC-BY-SA <a href="https://rudymap.tw/" target="_blank">魯地圖 向量版</a> · DEM: MOI, AW3D30 (JAXA)',
+    osm: '&copy; <a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a>貢獻者, CC-BY-SA',
+    moi_osm_twmap: '&copy; <a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a>貢獻者, CC-BY-SA <a href="http://rudymap.tw/" target="_blank">魯地圖</a>',
+    bochengsiong: '&copy; <a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a>貢獻者, CC-BY-SA <a href="http://rudymap.tw/" target="_blank">魯地圖</a>',
+    rudy: '&copy; <a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a>貢獻者, CC-BY-SA <a href="http://rudymap.tw/" target="_blank">魯地圖</a>',
+    rudy_en: '&copy; <a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a>貢獻者, CC-BY-SA <a href="http://rudymap.tw/" target="_blank">魯地圖</a>',
+    rudy_bn: '&copy; <a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a>貢獻者, CC-BY-SA <a href="http://rudymap.tw/" target="_blank">魯地圖</a>',
+    rudy_dn: '&copy; <a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a>貢獻者, CC-BY-SA <a href="http://rudymap.tw/" target="_blank">魯地圖</a>',
+    rudy_tn: '&copy; <a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a>貢獻者, CC-BY-SA <a href="http://rudymap.tw/" target="_blank">魯地圖</a>',
+    rudy_vector: '<span class="attr-full">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>貢獻者, CC-BY-SA <a href="https://rudymap.tw/" target="_blank">魯地圖向量版</a> · DEM: MOI/AW3D30 (JAXA)</span><span class="attr-short">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OSM</a> · 魯地圖向量版</span>',
     nlsc_emap: '<a href="//www.nlsc.gov.tw/" target="_blank">NLSC</a> - 通用版電子地圖',
     nlsc_photo: '<a href="//www.nlsc.gov.tw/" target="_blank">NLSC</a> - 正射影像',
     nlsc_photo_mix: '<a href="//www.nlsc.gov.tw/" target="_blank">NLSC</a> - 正射混合',
@@ -46,7 +46,7 @@
     forest: 'Happyman 林班界圖'
   };
 
-  var defaultCopyright = '<a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a> contributors';
+  var defaultCopyright = '<a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a>貢獻者';
 
   function currentLayerId() {
     var el = document.getElementById('bottom-layer-1-select');
@@ -59,7 +59,8 @@
     var c = ol.proj.toLonLat(map.getView().getCenter());
     var zoom = Math.round(map.getView().getZoom() || 0);
     var editurl = 'https://www.openstreetmap.org/edit#map=' + zoom + '/' + c[1].toFixed(5) + '/' + c[0].toFixed(5);
-    attrEl.innerHTML = copy + ' | <a href="' + editurl + '" target="_blank" title="編輯 OpenStreetMap">[編輯OSM]</a>';
+    // Mobile 時 CSS 會隱藏 .attr-edit，只保留短版圖資資訊
+    attrEl.innerHTML = copy + '<span class="attr-edit"> | <a href="' + editurl + '" target="_blank" title="編輯 OpenStreetMap">[編輯OSM]</a></span>';
   }
 
   function updateMsg(lon, lat) {
