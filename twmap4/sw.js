@@ -1,5 +1,5 @@
 /* TWMap service worker - app shell cache (installability + offline fallback) */
-var CACHE_NAME = 'twmap4-shell-v2';
+var CACHE_NAME = 'twmap4-shell-v3';
 
 function cacheAbsolutePath(path) {
   return new URL(path, self.location.href).href;

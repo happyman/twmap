@@ -166,6 +166,7 @@ $login_role = ($st === true) ? 1 : 0;
         <label for="road-layer-select">道路</label>
         <select id="road-layer-select" aria-label="道路圖層">
         </select>
+        <button id="rudy-vector-offline-btn" type="button" title="下載魯地圖向量版完整 PMTiles 到本機，之後可離線瀏覽；已下載時按一下檢查更新">魯地圖向量版離線下載</button>
       </div>
     </div>
 

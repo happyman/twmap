@@ -267,7 +267,8 @@ input[type="range"] {
   position: absolute;
   top: 10px;
   left: 10px;
-  z-index: 15;
+  /* 比置中的 #buttons 高一層，避免圖層列第二列的按鈕被繪圖工具列蓋住點擊 */
+  z-index: 16;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -289,6 +290,21 @@ input[type="range"] {
 
 #layer-controls input[type="range"] {
   width: 64px;
+}
+
+#layer-controls button {
+  font-size: 11px;
+  padding: 2px 6px;
+  height: 30px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  /* 換到第二列：第一列右端會壓到置中的 #buttons（桌機版） */
+  flex-basis: 100%;
+  max-width: 240px;
+}
+
+#layer-controls button:disabled {
+  opacity: 0.6;
 }
 
 .ol-zoom {

@@ -1220,6 +1220,107 @@ roadSelect.addEventListener('change', function () {
 
 roadSelect.value = 'nlsc_names';
 
+// 魯地圖向量版離線封包（整份 PMTiles 下載到本機，之後可離線瀏覽）
+const rudyOfflineBtn = document.getElementById('rudy-vector-offline-btn');
+let rudyOfflineBusy = false;
+
+function rudyVectorStyleUrl() {
+  return mapSources.rudy_vector && mapSources.rudy_vector.style;
+}
+
+function refreshRudyOfflineBtn() {
+  const styleUrl = rudyVectorStyleUrl();
+  if (!rudyOfflineBtn || !styleUrl || !window.vectorStyleApi || rudyOfflineBusy) {
+    return;
+  }
+  window.vectorStyleApi.getStylePackageStatus(styleUrl).then(function (st) {
+    if (rudyOfflineBusy) {
+      return;
+    }
+    if (st.downloaded) {
+      const mb = st.size ? Math.round(st.size / 1024 / 1024) + 'MB' : '';
+      rudyOfflineBtn.textContent = '向量版離線包✓ ' + mb + '（檢查更新）';
+    } else {
+      rudyOfflineBtn.textContent = '魯地圖向量版離線下載';
+    }
+  }).catch(function () {
+    // 狀態查不到（例如離線且無快取樣式）就維持原按鈕文字
+  });
+}
+
+function downloadRudyOffline(archiveUrl) {
+  rudyOfflineBusy = true;
+  rudyOfflineBtn.disabled = true;
+  const done = function () {
+    rudyOfflineBusy = false;
+    rudyOfflineBtn.disabled = false;
+  };
+  const promise = archiveUrl
+    ? window.vectorStyleApi.downloadPackage(archiveUrl, function (received, total) {
+        const pct = total ? Math.round((received / total) * 100) : 0;
+        rudyOfflineBtn.textContent = '離線包下載中 ' + pct + '%';
+      })
+    : window.vectorStyleApi.downloadForStyle(rudyVectorStyleUrl(), function (received, total) {
+        const pct = total ? Math.round((received / total) * 100) : 0;
+        rudyOfflineBtn.textContent = '離線包下載中 ' + pct + '%';
+      });
+  return promise.then(function () {
+    done();
+    refreshRudyOfflineBtn();
+  }, function (err) {
+    done();
+    rudyOfflineBtn.textContent = '離線包下載失敗（重試）';
+    console.error('[twmap4] 魯地圖向量版離線封包下載失敗', err);
+  });
+}
+
+if (rudyOfflineBtn) {
+  rudyOfflineBtn.addEventListener('click', function () {
+    const styleUrl = rudyVectorStyleUrl();
+    if (!styleUrl || !window.vectorStyleApi || rudyOfflineBusy) {
+      return;
+    }
+    rudyOfflineBusy = true;
+    rudyOfflineBtn.disabled = true;
+    rudyOfflineBtn.textContent = '檢查中…';
+    window.vectorStyleApi.getStylePackageStatus(styleUrl).then(function (st) {
+      if (!st.downloaded) {
+        rudyOfflineBusy = false;
+        rudyOfflineBtn.disabled = false;
+        return downloadRudyOffline(null);
+      }
+      return window.vectorStyleApi.checkForUpdate(st.archiveUrl).then(function (chk) {
+        if (chk.state === 'fresh') {
+          rudyOfflineBusy = false;
+          rudyOfflineBtn.disabled = false;
+          rudyOfflineBtn.textContent = '離線包已是最新 ✓';
+          return;
+        }
+        if (chk.state === 'stale') {
+          rudyOfflineBusy = false;
+          rudyOfflineBtn.disabled = false;
+          return downloadRudyOffline(chk.archiveUrl);
+        }
+        // unknown / 查不到遠端（可能離線）：維持已下載狀態顯示
+        rudyOfflineBusy = false;
+        rudyOfflineBtn.disabled = false;
+        refreshRudyOfflineBtn();
+      });
+    }).catch(function () {
+      rudyOfflineBusy = false;
+      rudyOfflineBtn.disabled = false;
+      refreshRudyOfflineBtn();
+    });
+  });
+  for (const selectId of ['bottom-layer-1-select', 'bottom-layer-2-select']) {
+    const sel = document.getElementById(selectId);
+    if (sel) {
+      sel.addEventListener('change', refreshRudyOfflineBtn);
+    }
+  }
+  refreshRudyOfflineBtn();
+}
+
 function bindLayerOpacity(inputId, layerId) {
   const input = document.getElementById(inputId);
   input.addEventListener('input', function () {
