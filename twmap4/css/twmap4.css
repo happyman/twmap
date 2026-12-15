@@ -267,7 +267,8 @@ input[type="range"] {
   position: absolute;
   top: 10px;
   left: 10px;
-  z-index: 15;
+  /* 比置中的 #buttons 高一層，避免圖層列第二列的按鈕被繪圖工具列蓋住點擊 */
+  z-index: 16;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -289,6 +290,265 @@ input[type="range"] {
 
 #layer-controls input[type="range"] {
   width: 64px;
+}
+
+#layer-controls button {
+  font-size: 11px;
+  padding: 2px 6px;
+  height: 30px;
+  box-sizing: border-box;
+  white-space: nowrap;
+}
+
+#layer-controls button:disabled {
+  opacity: 0.6;
+}
+
+/* 魯地圖向量版離線封包：圖示按鈕 + 狀態圓點（不佔版面，細節在面板裡） */
+#rudy-vector-offline-btn {
+  position: relative;
+  width: 30px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+#rudy-vector-offline-btn .offline-btn-dot {
+  display: none;
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+}
+
+/* 圓點語意：無點=已下載且最新(downloaded/fresh/unknown)、紅=未下載(none)、橘=有新版(stale) */
+#rudy-vector-offline-btn[data-state="none"] .offline-btn-dot {
+  display: block;
+  background: #dc2626;
+}
+
+#rudy-vector-offline-btn[data-state="stale"] .offline-btn-dot {
+  display: block;
+  background: #d97706;
+}
+
+#rudy-vector-offline-btn[data-state="downloading"] .offline-btn-dot {
+  display: block;
+  background: #2563eb;
+  animation: rudy-offline-pulse 1s ease-in-out infinite;
+}
+
+#rudy-vector-offline-btn[data-state="downloading"] .offline-btn-icon {
+  animation: rudy-offline-spin 1.1s linear infinite;
+}
+
+@keyframes rudy-offline-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes rudy-offline-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* 下載中頂部細進度條（不改變任何按鈕尺寸） */
+#rudy-offline-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 30;
+  background: transparent;
+}
+
+#rudy-offline-progress.hidden {
+  display: none;
+}
+
+#rudy-offline-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: #2563eb;
+  transition: width 0.2s ease;
+}
+
+#rudy-offline-progress.indeterminate #rudy-offline-progress-fill {
+  width: 40%;
+  animation: rudy-offline-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes rudy-offline-slide {
+  0% { margin-left: 0%; }
+  50% { margin-left: 60%; }
+  100% { margin-left: 0%; }
+}
+
+/* 魯地圖向量版離線包面板：手機底部 sheet、桌機置中對話框 */
+.rudy-offline-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.rudy-offline-sheet.hidden {
+  display: none;
+}
+
+.rudy-offline-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.rudy-offline-panel {
+  position: relative;
+  background: #ffffff;
+  color: #1f2937;
+  width: min(480px, 100%);
+  border-radius: 16px 16px 0 0;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  box-shadow: 0 -8px 32px rgba(15, 23, 42, 0.28);
+  animation: rudy-offline-up 0.18s ease-out;
+}
+
+@keyframes rudy-offline-up {
+  from { transform: translateY(16px); opacity: 0.6; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@media (min-width: 961px) {
+  .rudy-offline-sheet {
+    align-items: center;
+  }
+
+  .rudy-offline-panel {
+    border-radius: 16px;
+    margin: 16px;
+  }
+}
+
+.rudy-offline-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rudy-offline-head h2 {
+  font-size: 16px;
+  margin: 0;
+}
+
+#rudy-offline-close {
+  border: none;
+  background: none;
+  font-size: 16px;
+  line-height: 1;
+  padding: 6px 8px;
+  cursor: pointer;
+  color: #6b7280;
+}
+
+#rudy-offline-status {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 10px 0 4px;
+}
+
+.rudy-offline-note {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #6b7280;
+  margin: 0 0 12px;
+}
+
+.rudy-offline-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+
+.rudy-offline-progress-row.hidden {
+  display: none;
+}
+
+.rudy-offline-progress-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: #e5e7eb;
+  overflow: hidden;
+}
+
+#rudy-offline-sheet-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: #2563eb;
+  transition: width 0.2s ease;
+}
+
+#rudy-offline-progress-text {
+  font-size: 12px;
+  min-width: 88px;
+  text-align: right;
+  color: #374151;
+}
+
+.rudy-offline-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.rudy-offline-actions button {
+  flex: 1;
+  min-height: 44px;
+  font-size: 14px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+#rudy-offline-download-btn {
+  border: none;
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+#rudy-offline-download-btn:disabled {
+  opacity: 0.55;
+}
+
+#rudy-offline-delete-btn {
+  border: 1px solid #fca5a5;
+  background: #ffffff;
+  color: #dc2626;
+}
+
+#rudy-offline-delete-btn.hidden {
+  display: none;
+}
+
+#rudy-offline-delete-btn:disabled {
+  opacity: 0.55;
+}
+
+/* 中等寬度時避免圖層列右端壓到置中的 #buttons（Ruddy 圖示在列尾） */
+@media (min-width: 961px) and (max-width: 1240px) {
+  #layer-controls {
+    max-width: calc(50% - 128px);
+  }
 }
 
 .ol-zoom {
@@ -884,7 +1144,8 @@ input[type="range"] {
   bottom: 8px;
   left: 8px;
   z-index: 20;
-  max-width: 60%;
+  /* 桌面完整版（含 DEM）最寬 460px，太窄時自然換行，避免撞到置中的座標框 */
+  max-width: min(60%, 460px);
   padding: 4px 10px;
   background: rgba(255, 255, 255, 0.92);
   border: 1px solid #cbd5e1;
@@ -902,6 +1163,18 @@ input[type="range"] {
 
 #map-attribution a:hover {
   text-decoration: underline;
+}
+
+/* 魯地圖向量版短版資訊只在 Mobile 顯示（見下方 ≤760px 規則） */
+#map-attribution .attr-short {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  /* 中寬度時把座標框上移一列，避免與左下完整版資訊框同一列相撞 */
+  #msg {
+    bottom: 56px;
+  }
 }
 
 @media (max-width: 960px) {
@@ -957,10 +1230,6 @@ input[type="range"] {
 
   #msg {
     bottom: 66px;
-  }
-
-  #map-attribution {
-    max-width: 13%;
   }
 }
 
@@ -1062,11 +1331,54 @@ input[type="range"] {
     padding: 0;
     flex-shrink: 0;
     line-height: 1;
+    /* 圖示固定在最右側時，替它預留位置，避免選單按鈕被蓋住 */
+    margin-left: auto;
+    margin-right: 35px;
+  }
+
+  /* 手機版：魯地圖離線圖示移到最上方工具列的最右邊 */
+  #rudy-vector-offline-btn {
+    position: fixed;
+    top: 2px;
+    right: 8px;
+    width: 30px;
+    height: 28px;
+    z-index: 90;
+  }
+
+  /* 手機版圖資資訊只用短版，並移除「編輯OSM」連結 */
+  #map-attribution .attr-full,
+  #map-attribution .attr-edit {
+    display: none;
+  }
+
+  #map-attribution .attr-short {
+    display: inline;
+  }
+
+  #map-attribution {
+    left: 8px;
+    bottom: 52px;
+    /* 短版寬度自適應（取代原本極窄的比例寬，避免直式爆高） */
+    max-width: calc(100% - 16px);
+    font-size: 10px;
+    line-height: 1.35;
+  }
+
+  #msg {
+    bottom: 88px;
   }
 
   input[type="range"] {
     flex: 1;
     min-width: 70px;
+  }
+}
+
+@media (max-width: 360px) {
+  /* 最窄手機：只留品牌圖示，讓工具列仍維持單列並放下最右側離線圖示 */
+  .navbar-text {
+    display: none;
   }
 }
 

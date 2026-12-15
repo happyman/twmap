@@ -19,7 +19,7 @@ $login_role = ($st === true) ? 1 : 0;
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="TWMap" />
   <link rel="apple-touch-icon" href="icons/twmap_apple_touch.png?v=<?php echo filemtime(__DIR__ . '/icons/twmap_apple_touch.png'); ?>" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@10.3.1/ol.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@10.11.0/ol.css" />
   <link rel="stylesheet" href="css/twmap4.css?v=<?php echo filemtime(__DIR__ . '/css/twmap4.css'); ?>" />
 </head>
 <body>
@@ -112,6 +112,7 @@ $login_role = ($st === true) ? 1 : 0;
     </div>
 
     <div id="map-wrap">
+      <div id="rudy-offline-progress" class="hidden" role="progressbar" aria-label="魯地圖向量版離線封包下載進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="rudy-offline-progress-fill"></div></div>
       <div id="map" aria-label="地圖"></div>
       <div id="drop-container"><div id="drop-silhouette"></div></div>
       <div id="point-popup" class="hidden" aria-live="polite"></div>
@@ -166,6 +167,26 @@ $login_role = ($st === true) ? 1 : 0;
         <label for="road-layer-select">道路</label>
         <select id="road-layer-select" aria-label="道路圖層">
         </select>
+        <button id="rudy-vector-offline-btn" type="button" aria-label="魯地圖向量版離線封包" title="魯地圖向量版離線封包（下載到本機，離線也能瀏覽）" data-state="unknown"><svg class="offline-btn-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v10m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="offline-btn-dot" aria-hidden="true"></span></button>
+      </div>
+      <div class="rudy-offline-sheet hidden" id="rudy-offline-sheet" role="dialog" aria-modal="true" aria-labelledby="rudy-offline-title">
+        <div class="rudy-offline-backdrop" id="rudy-offline-backdrop"></div>
+        <div class="rudy-offline-panel">
+          <div class="rudy-offline-head">
+            <h2 id="rudy-offline-title">魯地圖向量版離線包</h2>
+            <button type="button" id="rudy-offline-close" aria-label="關閉">✕</button>
+          </div>
+          <p id="rudy-offline-status">尚未下載</p>
+          <p class="rudy-offline-note">把完整地圖資料下載到本機（約 330MB），之後無網路也能瀏覽向量版。</p>
+          <div class="rudy-offline-progress-row hidden" id="rudy-offline-progress-row">
+            <div class="rudy-offline-progress-track"><div id="rudy-offline-sheet-progress-fill"></div></div>
+            <span id="rudy-offline-progress-text">0%</span>
+          </div>
+          <div class="rudy-offline-actions">
+            <button type="button" id="rudy-offline-download-btn">下載離線包</button>
+            <button type="button" id="rudy-offline-delete-btn" class="hidden">刪除封包</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -231,12 +252,13 @@ $login_role = ($st === true) ? 1 : 0;
     };
   </script>
 
-  <script src="https://cdn.jsdelivr.net/npm/ol@10.3.1/dist/ol.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/ol@10.11.0/dist/ol.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.15.0/proj4.js"></script>
   <script src="js/projections.js?v=<?php echo filemtime(__DIR__ . '/js/projections.js'); ?>"></script>
   <script src="js/mapApi.js?v=<?php echo filemtime(__DIR__ . '/js/mapApi.js'); ?>"></script>
   <script src="js/olAdapter.js?v=<?php echo filemtime(__DIR__ . '/js/olAdapter.js'); ?>"></script>
   <script src="js/layers.js?v=<?php echo filemtime(__DIR__ . '/js/layers.js'); ?>"></script>
+  <script src="js/vectorstyle.js?v=<?php echo filemtime(__DIR__ . '/js/vectorstyle.js'); ?>"></script>
   <script src="js/overlays.js?v=<?php echo filemtime(__DIR__ . '/js/overlays.js'); ?>"></script>
   <script src="js/shapedraw4.js?v=<?php echo filemtime(__DIR__ . '/js/shapedraw4.js'); ?>"></script>
   <script src="js/areaselect.js?v=<?php echo filemtime(__DIR__ . '/js/areaselect.js'); ?>"></script>
