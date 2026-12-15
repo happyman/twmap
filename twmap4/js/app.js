@@ -1258,6 +1258,17 @@ function formatOfflineDate(ts) {
 function setRudyBtnState(state) {
   if (rudyOfflineBtn) {
     rudyOfflineBtn.dataset.state = state;
+    // 圓點語意：無點=已下載且最新、紅=未下載、橘=有新版（aria-label 同步供讀屏）
+    const labels = {
+      none: '魯地圖向量版離線封包（尚未下載）',
+      downloaded: '魯地圖向量版離線封包（已下載）',
+      fresh: '魯地圖向量版離線封包（已下載，已是最新）',
+      stale: '魯地圖向量版離線封包（已下載，有新版可更新）',
+      downloading: '魯地圖向量版離線封包（下載中）'
+    };
+    if (labels[state]) {
+      rudyOfflineBtn.setAttribute('aria-label', labels[state]);
+    }
   }
 }
 

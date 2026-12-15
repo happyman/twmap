@@ -167,7 +167,7 @@ $login_role = ($st === true) ? 1 : 0;
         <label for="road-layer-select">道路</label>
         <select id="road-layer-select" aria-label="道路圖層">
         </select>
-        <button id="rudy-vector-offline-btn" type="button" aria-label="魯地圖向量版離線封包" title="魯地圖向量版離線封包（下載到本機，離線也能瀏覽）" data-state="none"><svg class="offline-btn-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v10m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="offline-btn-dot" aria-hidden="true"></span></button>
+        <button id="rudy-vector-offline-btn" type="button" aria-label="魯地圖向量版離線封包" title="魯地圖向量版離線封包（下載到本機，離線也能瀏覽）" data-state="unknown"><svg class="offline-btn-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v10m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="offline-btn-dot" aria-hidden="true"></span></button>
       </div>
       <div class="rudy-offline-sheet hidden" id="rudy-offline-sheet" role="dialog" aria-modal="true" aria-labelledby="rudy-offline-title">
         <div class="rudy-offline-backdrop" id="rudy-offline-backdrop"></div>

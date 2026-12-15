@@ -327,10 +327,10 @@ input[type="range"] {
   background: #16a34a;
 }
 
-#rudy-vector-offline-btn[data-state="downloaded"] .offline-btn-dot,
-#rudy-vector-offline-btn[data-state="fresh"] .offline-btn-dot {
+/* 圓點語意：無點=已下載且最新(downloaded/fresh/unknown)、紅=未下載(none)、橘=有新版(stale) */
+#rudy-vector-offline-btn[data-state="none"] .offline-btn-dot {
   display: block;
-  background: #16a34a;
+  background: #dc2626;
 }
 
 #rudy-vector-offline-btn[data-state="stale"] .offline-btn-dot {
@@ -1322,11 +1322,31 @@ input[type="range"] {
     padding: 0;
     flex-shrink: 0;
     line-height: 1;
+    /* 圖示固定在最右側時，替它預留位置，避免選單按鈕被蓋住 */
+    margin-left: auto;
+    margin-right: 35px;
+  }
+
+  /* 手機版：魯地圖離線圖示移到最上方工具列的最右邊 */
+  #rudy-vector-offline-btn {
+    position: fixed;
+    top: 2px;
+    right: 8px;
+    width: 30px;
+    height: 28px;
+    z-index: 90;
   }
 
   input[type="range"] {
     flex: 1;
     min-width: 70px;
+  }
+}
+
+@media (max-width: 360px) {
+  /* 最窄手機：只留品牌圖示，讓工具列仍維持單列並放下最右側離線圖示 */
+  .navbar-text {
+    display: none;
   }
 }
 
