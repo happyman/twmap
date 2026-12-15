@@ -72,6 +72,12 @@ const mapSources = {
     label: '魯地圖 bochengsiong',
     url: 'https://tile.happyman.idv.tw/map/bochengsiong/{z}/{x}/{y}.png'
   },
+  // 魯地圖向量版：PMTiles + Mapbox style（見 js/vectorstyle.js），用 style 取代 url
+  rudy_vector: {
+    sourceId: 'rudy_vector',
+    label: '魯地圖 向量版',
+    style: 'https://rudymap.tw/v1/rudymap_pmtiles_style/paper.json'
+  },
   rudy_bn: {
     category: 'road',
     sourceId: 'rudy_bn',
@@ -265,6 +271,7 @@ const layerMetadata = {
   rudy: { order: 160, icon: '🗺' },
   rudy_en: { order: 170, icon: '🗺' },
   moi_osm_twmap: { order: 180, icon: '🗺' },
+  rudy_vector: { order: 185, icon: '🗺' },
   bochengsiong: { order: 190, icon: '🗺' },
   nlsc_emap: { order: 200, icon: '🌐  ' },
   nlsc_photo_mix: { order: 210, icon: '🌳' },

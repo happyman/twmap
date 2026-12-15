@@ -15,6 +15,9 @@ const olMapApiAdapter = {
 
     this.map = map;
     this.layers = new Map();
+    // layerId → 最近一次的 tile source；向量版圖層本身沒有 tile source，
+    // 但切到「Debug 圖層」時還要能沿用上一個底圖的 grid
+    this.tileSources = new Map();
     return map;
   },
 
@@ -40,6 +43,10 @@ const olMapApiAdapter = {
   },
 
   addTileLayer(layerConfig) {
+    if (layerConfig.style) {
+      return this.addStyleLayer(layerConfig);
+    }
+
     const source = this.createTileSource(layerConfig);
 
     const mapLayer = new ol.layer.Tile({
@@ -52,7 +59,45 @@ const olMapApiAdapter = {
     mapLayer.set('id', layerConfig.id);
     this.map.addLayer(mapLayer);
     this.layers.set(layerConfig.id, mapLayer);
+    this.tileSources.set(layerConfig.id, source);
     return mapLayer;
+  },
+
+  // 向量版底圖（PMTiles + ol-mapbox-style），樣式是 async 套用的
+  addStyleLayer(layerConfig) {
+    const mapLayer = this.createStyleLayer(layerConfig.id, layerConfig.sourceId, {
+      visible: layerConfig.visible !== false,
+      opacity: layerConfig.opacity === undefined ? 1 : layerConfig.opacity,
+      zIndex: layerConfig.zIndex
+    });
+
+    this.map.addLayer(mapLayer);
+    this.layers.set(layerConfig.id, mapLayer);
+    this.applyStyleLayer(mapLayer, layerConfig);
+    return mapLayer;
+  },
+
+  createStyleLayer(layerId, sourceId, props) {
+    // declutter:true 對齊 ol-mapbox-style 自建圖層的行為，避免標籤疊在一起
+    const mapLayer = new ol.layer.VectorTile({
+      declutter: true,
+      visible: props.visible,
+      opacity: props.opacity,
+      zIndex: props.zIndex
+    });
+    mapLayer.set('id', layerId);
+    mapLayer.set('sourceId', sourceId || layerId);
+    return mapLayer;
+  },
+
+  applyStyleLayer(mapLayer, layerConfig) {
+    if (!window.vectorStyleApi) {
+      console.error('[olAdapter] vectorstyle.js 未載入，無法套用 ' + layerConfig.style);
+      return;
+    }
+    window.vectorStyleApi.applyTo(mapLayer, layerConfig.style).catch(function (err) {
+      console.error('[olAdapter] 套用樣式失敗: ' + layerConfig.style, err);
+    });
   },
 
   createTileSource(layerConfig) {
@@ -75,15 +120,36 @@ const olMapApiAdapter = {
       return false;
     }
 
+    const visible = layer.getVisible();
+    const opacity = layer.getOpacity();
+    const zIndex = layer.getZIndex();
+
+    if (layerConfig.style) {
+      const styleLayer = this.createStyleLayer(layerId, layerConfig.sourceId, {
+        visible,
+        opacity,
+        zIndex
+      });
+      this.map.removeLayer(layer);
+      this.map.addLayer(styleLayer);
+      this.layers.set(layerId, styleLayer);
+      this.applyStyleLayer(styleLayer, layerConfig);
+      return true;
+    }
+
+    const previousSource = typeof layer.getSource === 'function' ? layer.getSource() : null;
+    const previousTileSource = previousSource instanceof ol.source.Tile ? previousSource : null;
+    // 向量版圖層本身沒有 tile source，切到 Debug 圖層時要沿用上一個底圖的 grid
+    const debugSource = previousTileSource || this.tileSources.get(layerId) || null;
     const source = layerConfig.debug
-      ? new ol.source.TileDebug({ source: layer.getSource() })
+      ? new ol.source.TileDebug(debugSource ? { source: debugSource } : {})
       : this.createTileSource(layerConfig);
 
     const newLayer = new ol.layer.Tile({
       source,
-      visible: layer.getVisible(),
-      opacity: layer.getOpacity(),
-      zIndex: layer.getZIndex()
+      visible,
+      opacity,
+      zIndex
     });
     newLayer.set('id', layerId);
     newLayer.set('sourceId', layerConfig.sourceId || layerId);
@@ -91,6 +157,7 @@ const olMapApiAdapter = {
     this.map.removeLayer(layer);
     this.map.addLayer(newLayer);
     this.layers.set(layerId, newLayer);
+    this.tileSources.set(layerId, source);
     return true;
   },
 

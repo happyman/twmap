@@ -15,6 +15,7 @@
     rudy_bn: '&copy; <a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a> contributors, CC-BY-SA <a href="http://rudy.basecamp.tw/taiwan_topo.html" target="_blank">魯地圖</a>',
     rudy_dn: '&copy; <a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a> contributors, CC-BY-SA <a href="http://rudy.basecamp.tw/taiwan_topo.html" target="_blank">魯地圖</a>',
     rudy_tn: '&copy; <a href="http://www.openstreetmap.org/" target="_blank">OpenStreetMap</a> contributors, CC-BY-SA <a href="http://rudy.basecamp.tw/taiwan_topo.html" target="_blank">魯地圖</a>',
+    rudy_vector: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors, CC-BY-SA <a href="https://rudymap.tw/" target="_blank">魯地圖 向量版</a> · DEM: MOI, AW3D30 (JAXA)',
     nlsc_emap: '<a href="//www.nlsc.gov.tw/" target="_blank">NLSC</a> - 通用版電子地圖',
     nlsc_photo: '<a href="//www.nlsc.gov.tw/" target="_blank">NLSC</a> - 正射影像',
     nlsc_photo_mix: '<a href="//www.nlsc.gov.tw/" target="_blank">NLSC</a> - 正射混合',
