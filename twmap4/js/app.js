@@ -1220,98 +1220,300 @@ roadSelect.addEventListener('change', function () {
 
 roadSelect.value = 'nlsc_names';
 
-// 魯地圖向量版離線封包（整份 PMTiles 下載到本機，之後可離線瀏覽）
+// 魯地圖向量版離線封包（圖示按鈕 + 狀態圓點；細節與操作在面板，進度用頂部細條）
 const rudyOfflineBtn = document.getElementById('rudy-vector-offline-btn');
+const rudyOfflineSheet = document.getElementById('rudy-offline-sheet');
+const rudyOfflineStatusEl = document.getElementById('rudy-offline-status');
+const rudyOfflineDownloadBtn = document.getElementById('rudy-offline-download-btn');
+const rudyOfflineDeleteBtn = document.getElementById('rudy-offline-delete-btn');
+const rudyOfflineProgressRow = document.getElementById('rudy-offline-progress-row');
+const rudyOfflineProgressText = document.getElementById('rudy-offline-progress-text');
+const rudyOfflineSheetFill = document.getElementById('rudy-offline-sheet-progress-fill');
+const rudyOfflineTopBar = document.getElementById('rudy-offline-progress');
+const rudyOfflineTopFill = document.getElementById('rudy-offline-progress-fill');
+const rudyOfflineCloseBtn = document.getElementById('rudy-offline-close');
+const rudyOfflineBackdrop = document.getElementById('rudy-offline-backdrop');
 let rudyOfflineBusy = false;
+let rudyOfflineArchiveUrl = null;
+let rudyOfflineDownloaded = false;
 
 function rudyVectorStyleUrl() {
   return mapSources.rudy_vector && mapSources.rudy_vector.style;
 }
 
+function formatOfflineSize(bytes) {
+  if (!bytes) {
+    return '';
+  }
+  return Math.round(bytes / 1024 / 1024) + 'MB';
+}
+
+function formatOfflineDate(ts) {
+  if (!ts) {
+    return '';
+  }
+  return new Date(ts).toLocaleDateString('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric' });
+}
+
+function setRudyBtnState(state) {
+  if (rudyOfflineBtn) {
+    rudyOfflineBtn.dataset.state = state;
+  }
+}
+
+function setRudyProgress(received, total) {
+  const hasPct = !!(total && total > 0);
+  const pct = hasPct ? Math.round((received / total) * 100) : 0;
+  if (rudyOfflineTopBar) {
+    rudyOfflineTopBar.classList.remove('hidden');
+    rudyOfflineTopBar.classList.toggle('indeterminate', !hasPct);
+    rudyOfflineTopBar.setAttribute('aria-valuenow', String(pct));
+  }
+  if (rudyOfflineTopFill && hasPct) {
+    rudyOfflineTopFill.style.width = pct + '%';
+  }
+  if (rudyOfflineProgressRow) {
+    rudyOfflineProgressRow.classList.remove('hidden');
+  }
+  if (rudyOfflineSheetFill) {
+    rudyOfflineSheetFill.style.width = (hasPct ? pct : 0) + '%';
+  }
+  if (rudyOfflineProgressText) {
+    rudyOfflineProgressText.textContent = hasPct
+      ? pct + '%（' + formatOfflineSize(received) + '）'
+      : '下載中 ' + formatOfflineSize(received);
+  }
+}
+
+function clearRudyProgress() {
+  if (rudyOfflineTopBar) {
+    rudyOfflineTopBar.classList.add('hidden');
+    rudyOfflineTopBar.classList.remove('indeterminate');
+  }
+  if (rudyOfflineTopFill) {
+    rudyOfflineTopFill.style.width = '0%';
+  }
+  if (rudyOfflineProgressRow) {
+    rudyOfflineProgressRow.classList.add('hidden');
+  }
+  if (rudyOfflineSheetFill) {
+    rudyOfflineSheetFill.style.width = '0%';
+  }
+}
+
+function setRudyBusy(busy) {
+  rudyOfflineBusy = busy;
+  if (rudyOfflineBtn) {
+    rudyOfflineBtn.disabled = busy;
+    if (busy) {
+      setRudyBtnState('downloading');
+    }
+  }
+  if (rudyOfflineDownloadBtn) {
+    rudyOfflineDownloadBtn.disabled = busy;
+  }
+  if (rudyOfflineDeleteBtn) {
+    rudyOfflineDeleteBtn.disabled = busy;
+  }
+}
+
 function refreshRudyOfflineBtn() {
   const styleUrl = rudyVectorStyleUrl();
-  if (!rudyOfflineBtn || !styleUrl || !window.vectorStyleApi || rudyOfflineBusy) {
-    return;
+  if (!rudyOfflineBtn || !styleUrl || !window.vectorStyleApi) {
+    return Promise.resolve();
   }
-  window.vectorStyleApi.getStylePackageStatus(styleUrl).then(function (st) {
+  return window.vectorStyleApi.getStylePackageStatus(styleUrl).then(function (st) {
+    rudyOfflineArchiveUrl = st.archiveUrl || rudyOfflineArchiveUrl;
+    rudyOfflineDownloaded = !!st.downloaded;
     if (rudyOfflineBusy) {
       return;
     }
-    if (st.downloaded) {
-      const mb = st.size ? Math.round(st.size / 1024 / 1024) + 'MB' : '';
-      rudyOfflineBtn.textContent = '向量版離線包✓ ' + mb + '（檢查更新）';
-    } else {
-      rudyOfflineBtn.textContent = '魯地圖向量版離線下載';
+    if (!st.downloaded) {
+      setRudyBtnState('none');
+      if (rudyOfflineStatusEl) {
+        rudyOfflineStatusEl.textContent = '尚未下載';
+      }
+      if (rudyOfflineDeleteBtn) {
+        rudyOfflineDeleteBtn.classList.add('hidden');
+      }
+      if (rudyOfflineDownloadBtn) {
+        rudyOfflineDownloadBtn.textContent = '下載離線包';
+      }
+      return;
+    }
+    setRudyBtnState('downloaded');
+    if (rudyOfflineStatusEl) {
+      rudyOfflineStatusEl.textContent =
+        '已下載 · ' + formatOfflineSize(st.size) + ' · ' + formatOfflineDate(st.updatedAt) + ' 更新';
+    }
+    if (rudyOfflineDeleteBtn) {
+      rudyOfflineDeleteBtn.classList.remove('hidden');
+    }
+    if (rudyOfflineDownloadBtn) {
+      rudyOfflineDownloadBtn.textContent = '檢查並更新';
+    }
+    // 背景確認新鮮度（只探測 1 byte，不下載），讓圓點能提示有新版
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      window.vectorStyleApi.checkForUpdate(st.archiveUrl).then(function (chk) {
+        if (rudyOfflineBusy || !rudyOfflineDownloaded) {
+          return;
+        }
+        if (chk.state === 'stale') {
+          setRudyBtnState('stale');
+        } else if (chk.state === 'fresh') {
+          setRudyBtnState('fresh');
+        }
+      }).catch(function () { /* 查不到就維持綠燈 */ });
     }
   }).catch(function () {
-    // 狀態查不到（例如離線且無快取樣式）就維持原按鈕文字
+    // 狀態查不到（例如離線且無快取樣式）就維持目前圓點
   });
 }
 
 function downloadRudyOffline(archiveUrl) {
-  rudyOfflineBusy = true;
-  rudyOfflineBtn.disabled = true;
-  const done = function () {
-    rudyOfflineBusy = false;
-    rudyOfflineBtn.disabled = false;
+  setRudyBusy(true);
+  setRudyProgress(0, null);
+  if (rudyOfflineStatusEl) {
+    rudyOfflineStatusEl.textContent = '下載中…';
+  }
+  const onProgress = function (received, total) {
+    setRudyProgress(received, total);
   };
   const promise = archiveUrl
-    ? window.vectorStyleApi.downloadPackage(archiveUrl, function (received, total) {
-        const pct = total ? Math.round((received / total) * 100) : 0;
-        rudyOfflineBtn.textContent = '離線包下載中 ' + pct + '%';
-      })
-    : window.vectorStyleApi.downloadForStyle(rudyVectorStyleUrl(), function (received, total) {
-        const pct = total ? Math.round((received / total) * 100) : 0;
-        rudyOfflineBtn.textContent = '離線包下載中 ' + pct + '%';
-      });
+    ? window.vectorStyleApi.downloadPackage(archiveUrl, onProgress)
+    : window.vectorStyleApi.downloadForStyle(rudyVectorStyleUrl(), onProgress);
   return promise.then(function () {
-    done();
-    refreshRudyOfflineBtn();
+    setRudyBusy(false);
+    clearRudyProgress();
+    if (rudyOfflineStatusEl) {
+      rudyOfflineStatusEl.textContent = '下載完成 ✓';
+    }
+    return refreshRudyOfflineBtn();
   }, function (err) {
-    done();
-    rudyOfflineBtn.textContent = '離線包下載失敗（重試）';
+    setRudyBusy(false);
+    clearRudyProgress();
+    if (rudyOfflineStatusEl) {
+      rudyOfflineStatusEl.textContent = '下載失敗，請重試';
+    }
     console.error('[twmap4] 魯地圖向量版離線封包下載失敗', err);
   });
 }
 
+function openRudyOfflineSheet() {
+  if (!rudyOfflineSheet) {
+    return;
+  }
+  rudyOfflineSheet.classList.remove('hidden');
+  refreshRudyOfflineBtn();
+}
+
+function closeRudyOfflineSheet() {
+  if (rudyOfflineSheet) {
+    rudyOfflineSheet.classList.add('hidden');
+  }
+}
+
 if (rudyOfflineBtn) {
-  rudyOfflineBtn.addEventListener('click', function () {
-    const styleUrl = rudyVectorStyleUrl();
-    if (!styleUrl || !window.vectorStyleApi || rudyOfflineBusy) {
-      return;
+  rudyOfflineBtn.addEventListener('click', openRudyOfflineSheet);
+  if (rudyOfflineCloseBtn) {
+    rudyOfflineCloseBtn.addEventListener('click', closeRudyOfflineSheet);
+  }
+  if (rudyOfflineBackdrop) {
+    rudyOfflineBackdrop.addEventListener('click', closeRudyOfflineSheet);
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      closeRudyOfflineSheet();
     }
-    rudyOfflineBusy = true;
-    rudyOfflineBtn.disabled = true;
-    rudyOfflineBtn.textContent = '檢查中…';
-    window.vectorStyleApi.getStylePackageStatus(styleUrl).then(function (st) {
-      if (!st.downloaded) {
-        rudyOfflineBusy = false;
-        rudyOfflineBtn.disabled = false;
-        return downloadRudyOffline(null);
+  });
+
+  if (rudyOfflineDownloadBtn) {
+    rudyOfflineDownloadBtn.addEventListener('click', function () {
+      if (rudyOfflineBusy || !window.vectorStyleApi) {
+        return;
       }
-      return window.vectorStyleApi.checkForUpdate(st.archiveUrl).then(function (chk) {
-        if (chk.state === 'fresh') {
-          rudyOfflineBusy = false;
-          rudyOfflineBtn.disabled = false;
-          rudyOfflineBtn.textContent = '離線包已是最新 ✓';
-          return;
+      const styleUrl = rudyVectorStyleUrl();
+      if (!styleUrl) {
+        return;
+      }
+      setRudyBusy(true);
+      if (rudyOfflineStatusEl) {
+        rudyOfflineStatusEl.textContent = '檢查中…';
+      }
+      window.vectorStyleApi.getStylePackageStatus(styleUrl).then(function (st) {
+        rudyOfflineArchiveUrl = st.archiveUrl || rudyOfflineArchiveUrl;
+        rudyOfflineDownloaded = !!st.downloaded;
+        if (!st.downloaded) {
+          setRudyBusy(false);
+          return downloadRudyOffline(null);
         }
-        if (chk.state === 'stale') {
-          rudyOfflineBusy = false;
-          rudyOfflineBtn.disabled = false;
-          return downloadRudyOffline(chk.archiveUrl);
+        return window.vectorStyleApi.checkForUpdate(st.archiveUrl).then(function (chk) {
+          if (chk.state === 'fresh') {
+            setRudyBusy(false);
+            setRudyBtnState('fresh');
+            if (rudyOfflineStatusEl) {
+              rudyOfflineStatusEl.textContent = '已是最新版本 ✓';
+            }
+            return;
+          }
+          if (chk.state === 'stale') {
+            setRudyBusy(false);
+            setRudyBtnState('stale');
+            return downloadRudyOffline(chk.archiveUrl);
+          }
+          setRudyBusy(false);
+          if (rudyOfflineStatusEl) {
+            rudyOfflineStatusEl.textContent = '無法檢查遠端版本，維持目前封包';
+          }
+        });
+      }).catch(function () {
+        setRudyBusy(false);
+        if (rudyOfflineStatusEl) {
+          rudyOfflineStatusEl.textContent = '檢查失敗，請重試';
         }
-        // unknown / 查不到遠端（可能離線）：維持已下載狀態顯示
-        rudyOfflineBusy = false;
-        rudyOfflineBtn.disabled = false;
         refreshRudyOfflineBtn();
       });
-    }).catch(function () {
-      rudyOfflineBusy = false;
-      rudyOfflineBtn.disabled = false;
-      refreshRudyOfflineBtn();
     });
-  });
+  }
+
+  if (rudyOfflineDeleteBtn) {
+    rudyOfflineDeleteBtn.addEventListener('click', function () {
+      if (rudyOfflineBusy || !window.vectorStyleApi) {
+        return;
+      }
+      if (!window.confirm('刪除魯地圖向量版離線封包？（約 330MB）')) {
+        return;
+      }
+      const doClear = function (archiveUrl) {
+        if (!archiveUrl) {
+          return;
+        }
+        setRudyBusy(true);
+        window.vectorStyleApi.clearPackage(archiveUrl).then(function () {
+          setRudyBusy(false);
+          rudyOfflineDownloaded = false;
+          setRudyBtnState('none');
+          if (rudyOfflineStatusEl) {
+            rudyOfflineStatusEl.textContent = '尚未下載';
+          }
+          rudyOfflineDeleteBtn.classList.add('hidden');
+          if (rudyOfflineDownloadBtn) {
+            rudyOfflineDownloadBtn.textContent = '下載離線包';
+          }
+        }).catch(function () {
+          setRudyBusy(false);
+        });
+      };
+      if (rudyOfflineArchiveUrl) {
+        doClear(rudyOfflineArchiveUrl);
+      } else {
+        window.vectorStyleApi.getStylePackageStatus(rudyVectorStyleUrl()).then(function (st) {
+          doClear(st.archiveUrl);
+        });
+      }
+    });
+  }
+
   for (const selectId of ['bottom-layer-1-select', 'bottom-layer-2-select']) {
     const sel = document.getElementById(selectId);
     if (sel) {
