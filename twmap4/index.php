@@ -112,7 +112,7 @@ $login_role = ($st === true) ? 1 : 0;
     </div>
 
     <div id="map-wrap">
-      <div id="rudy-offline-progress" class="hidden" role="progressbar" aria-label="魯地圖向量版離線封包下載進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="rudy-offline-progress-fill"></div></div>
+      <div id="rudy-offline-progress" class="hidden" role="progressbar" aria-label="魯地圖向量版離線圖磚檔下載進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="rudy-offline-progress-fill"></div></div>
       <div id="map" aria-label="地圖"></div>
       <div id="drop-container"><div id="drop-silhouette"></div></div>
       <div id="point-popup" class="hidden" aria-live="polite"></div>
@@ -167,13 +167,13 @@ $login_role = ($st === true) ? 1 : 0;
         <label for="road-layer-select">道路</label>
         <select id="road-layer-select" aria-label="道路圖層">
         </select>
-        <button id="rudy-vector-offline-btn" type="button" aria-label="魯地圖向量版離線封包" title="魯地圖向量版離線封包（下載到本機，離線也能瀏覽）" data-state="unknown"><svg class="offline-btn-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v10m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="offline-btn-dot" aria-hidden="true"></span></button>
+        <button id="rudy-vector-offline-btn" type="button" aria-label="魯地圖向量版離線圖磚檔" title="魯地圖向量版離線圖磚檔（下載到本機，離線也能瀏覽）" data-state="unknown"><svg class="offline-btn-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v10m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="offline-btn-dot" aria-hidden="true"></span></button>
       </div>
       <div class="rudy-offline-sheet hidden" id="rudy-offline-sheet" role="dialog" aria-modal="true" aria-labelledby="rudy-offline-title">
         <div class="rudy-offline-backdrop" id="rudy-offline-backdrop"></div>
         <div class="rudy-offline-panel">
           <div class="rudy-offline-head">
-            <h2 id="rudy-offline-title">魯地圖向量版離線包</h2>
+            <h2 id="rudy-offline-title">魯地圖向量版離線圖磚檔</h2>
             <button type="button" id="rudy-offline-close" aria-label="關閉">✕</button>
           </div>
           <p id="rudy-offline-status">尚未下載</p>
@@ -183,8 +183,8 @@ $login_role = ($st === true) ? 1 : 0;
             <span id="rudy-offline-progress-text">0%</span>
           </div>
           <div class="rudy-offline-actions">
-            <button type="button" id="rudy-offline-download-btn">下載離線包</button>
-            <button type="button" id="rudy-offline-delete-btn" class="hidden">刪除封包</button>
+            <button type="button" id="rudy-offline-download-btn">下載離線圖磚檔</button>
+            <button type="button" id="rudy-offline-delete-btn" class="hidden">刪除圖磚檔</button>
           </div>
         </div>
       </div>

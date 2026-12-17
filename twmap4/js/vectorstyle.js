@@ -190,15 +190,56 @@ var vectorStyleApi = (function () {
     return dbPromise;
   }
 
+  // 舊 Safari（iOS < 10.1）沒有 DOMException 建構子，退回 Error 並補 name
+  function makeIdbError(msg, name) {
+    try {
+      return new DOMException(msg, name);
+    } catch (e) {
+      var err = new Error(msg);
+      err.name = name;
+      return err;
+    }
+  }
+
   function idbOp(db, storeName, mode, op) {
     return new Promise(function (resolve, reject) {
-      var tx = db.transaction(storeName, mode);
-      var req = op(tx.objectStore(storeName));
+      var tx;
+      var req;
+      var reqResult;
+      var reqError = null;
+      try {
+        tx = db.transaction(storeName, mode);
+        req = op(tx.objectStore(storeName));
+      } catch (e) {
+        reject(e);
+        return;
+      }
       req.onsuccess = function () {
-        resolve(req.result);
+        // 先記結果，等 tx.oncomplete 才 resolve：WebKit 對配額不足有時是
+        // req success 之後 transaction 才 abort（資料被回滾），若立刻 resolve
+        // 就會誤判下載成功。監聽 tx.onabort 才不會 promise 永不 settle（畫面卡「下載中」）。
+        reqResult = req.result;
       };
-      req.onerror = function () {
-        reject(req.error);
+      req.onerror = function (event) {
+        // 改由我們 reject；不阻止預設的話 transaction 會 abort，走下面的 onabort
+        if (event && typeof event.preventDefault === 'function') {
+          event.preventDefault();
+        }
+        reqError = req.error || makeIdbError('IndexedDB request failed', 'UnknownError');
+      };
+      tx.oncomplete = function () {
+        if (reqError) {
+          reject(reqError);
+        } else {
+          resolve(reqResult);
+        }
+      };
+      tx.onabort = function () {
+        reject(reqError || tx.error || makeIdbError('Transaction aborted', 'AbortError'));
+      };
+      tx.onerror = function () {
+        // tx 層錯誤通常緊接 abort；先 reject 取第一個錯誤資訊（重複 reject 無害）
+        reject(reqError || tx.error || makeIdbError('Transaction error', 'AbortError'));
       };
     });
   }
@@ -285,6 +326,24 @@ var vectorStyleApi = (function () {
 
   function isPersisted() {
     return typeof indexedDB !== 'undefined' && !idbFailed;
+  }
+
+  // 可用儲存空間（bytes）；無 API（iOS < 15.4）或失敗回 null，由呼叫端略過預檢
+  function getFreeStorage() {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.storage &&
+          typeof navigator.storage.estimate === 'function') {
+        return navigator.storage.estimate().then(function (est) {
+          if (est && typeof est.quota === 'number' && typeof est.usage === 'number') {
+            return Math.max(0, est.quota - est.usage);
+          }
+          return null;
+        }).catch(function () {
+          return null;
+        });
+      }
+    } catch (e) { /* 舊瀏覽器無此 API */ }
+    return Promise.resolve(null);
   }
 
   // 本地 Blob 記憶體快取（同 session 只開一次 IDB）
@@ -774,6 +833,17 @@ var vectorStyleApi = (function () {
   // ------------------------------------------------------------------
   var packageDownloads = {};
 
+  // iOS Safari 配額不足會以 QuotaExceededError 呈現（DOMException code 22 為舊碼）
+  function isQuotaError(err) {
+    if (!err) {
+      return false;
+    }
+    if (err.quotaError) {
+      return true;
+    }
+    return err.name === 'QuotaExceededError' || err.code === 22;
+  }
+
   function statusFromRecord(rec) {
     return {
       downloaded: true,
@@ -860,6 +930,18 @@ var vectorStyleApi = (function () {
         delete localBlobCache[key];
         invalidatePmtiles(key);
         return rec;
+      }).catch(function (err) {
+        // 儲存失敗：iOS Safari 每站 IndexedDB 預設配額僅約 50MB，遠小於 330MB 封包，
+        // 會以 QuotaExceededError（或 transaction abort）形式失敗。轉成帶 quotaError
+        // 標記的錯誤拋出，讓 UI 顯示可操作提示（提高 Safari 網站儲存空間）。
+        var quota = isQuotaError(err);
+        console.warn('[vectorstyle] 離線封包儲存失敗' + (quota ? '（儲存配額不足）' : ''), err);
+        var e = new Error(quota
+          ? '離線封包儲存失敗：本機儲存空間不足'
+          : '離線封包儲存失敗: ' + (err && err.message ? err.message : err));
+        e.quotaError = quota;
+        e.cause = err;
+        throw e;
       });
     });
     packageDownloads[key] = p;
@@ -885,13 +967,28 @@ var vectorStyleApi = (function () {
 
   // 下載（或強制更新）離線封包。archiveUrl 可傳分流器 URL。
   // onProgress(receivedBytes, totalBytes|null)
+  // 回傳 statusFromRecord 結果；若下載前偵測到可用空間不足，額外帶 storageWarning
+  // 字串（仍繼續下載：Safari 的 estimate 不一定準，真正失敗會走 quotaError 路徑）。
   function downloadPackage(archiveUrl, onProgress) {
     var logical = stripPmtilesProtocol(archiveUrl);
     var key = archiveKeyOf(logical);
     return resolveMirrorInfo(logical).then(function (info) {
-      return downloadResolved(info, key, onProgress);
-    }).then(function (rec) {
-      return statusFromRecord(rec);
+      return getFreeStorage().then(function (free) {
+        var need = (info && info.size) || 330 * 1024 * 1024;
+        var warn = null;
+        if (free !== null && free < need) {
+          warn = '本機儲存扣打不足（圖磚檔約 ' + Math.ceil(need / 1048576) +
+            'MB，剩餘約 ' + Math.round(free / 1048576) + 'MB）';
+          console.warn('[vectorstyle] ' + warn);
+        }
+        return downloadResolved(info, key, onProgress).then(function (rec) {
+          var st = statusFromRecord(rec);
+          if (warn) {
+            st.storageWarning = warn;
+          }
+          return st;
+        });
+      });
     });
   }
 

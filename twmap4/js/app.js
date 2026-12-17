@@ -1382,11 +1382,11 @@ function setRudyBtnState(state) {
     rudyOfflineBtn.dataset.state = state;
     // 圓點語意：無點=已下載且最新、紅=未下載、橘=有新版（aria-label 同步供讀屏）
     const labels = {
-      none: '魯地圖向量版離線封包（尚未下載）',
-      downloaded: '魯地圖向量版離線封包（已下載）',
-      fresh: '魯地圖向量版離線封包（已下載，已是最新）',
-      stale: '魯地圖向量版離線封包（已下載，有新版可更新）',
-      downloading: '魯地圖向量版離線封包（下載中）'
+      none: '魯地圖向量版離線圖磚檔（尚未下載）',
+      downloaded: '魯地圖向量版離線圖磚檔（已下載）',
+      fresh: '魯地圖向量版離線圖磚檔（已下載，已是最新）',
+      stale: '魯地圖向量版離線圖磚檔（已下載，有新版可更新）',
+      downloading: '魯地圖向量版離線圖磚檔（下載中）'
     };
     if (labels[state]) {
       rudyOfflineBtn.setAttribute('aria-label', labels[state]);
@@ -1470,7 +1470,7 @@ function refreshRudyOfflineBtn() {
         rudyOfflineDeleteBtn.classList.add('hidden');
       }
       if (rudyOfflineDownloadBtn) {
-        rudyOfflineDownloadBtn.textContent = '下載離線包';
+        rudyOfflineDownloadBtn.textContent = '下載離線圖磚檔';
       }
       return;
     }
@@ -1514,9 +1514,9 @@ document.addEventListener('visibilitychange', function () {
     : '已離開頁面，下載可能中斷，請回到本頁繼續';
 });
 
-// 配額不足的可操作提示（iOS Safari 每站 IndexedDB 預設僅約 50MB）
+// 儲存扣打不足的可操作提示（iOS Safari 每站 IndexedDB 預設僅約 50MB）
 const RUDY_QUOTA_HELP =
-  '儲存空間不足（封包約 316MB）\n' +
+  '儲存扣打不足（圖磚檔約 316MB）\n' +
   'iOS：設定 → Safari → 進階 → 網站資料 → 本站 → 增加儲存空間後重試';
 
 function downloadRudyOffline(archiveUrl) {
@@ -1626,7 +1626,7 @@ if (rudyOfflineBtn) {
           }
           setRudyBusy(false);
           if (rudyOfflineStatusEl) {
-            rudyOfflineStatusEl.textContent = '無法檢查遠端版本，維持目前封包';
+            rudyOfflineStatusEl.textContent = '無法檢查遠端版本，維持目前圖磚檔';
           }
         });
       }).catch(function () {
@@ -1644,7 +1644,7 @@ if (rudyOfflineBtn) {
       if (rudyOfflineBusy || !window.vectorStyleApi) {
         return;
       }
-      if (!window.confirm('刪除魯地圖向量版離線封包？（約 330MB）')) {
+      if (!window.confirm('刪除魯地圖向量版離線圖磚檔？（約 330MB）')) {
         return;
       }
       const doClear = function (archiveUrl) {
@@ -1661,7 +1661,7 @@ if (rudyOfflineBtn) {
           }
           rudyOfflineDeleteBtn.classList.add('hidden');
           if (rudyOfflineDownloadBtn) {
-            rudyOfflineDownloadBtn.textContent = '下載離線包';
+            rudyOfflineDownloadBtn.textContent = '下載離線圖磚檔';
           }
         }).catch(function () {
           setRudyBusy(false);
