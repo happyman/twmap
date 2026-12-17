@@ -255,6 +255,8 @@ input[type="range"] {
 #map {
   width: 100%;
   height: 100%;
+  position: relative;
+  cursor: crosshair;
 }
 
 #drop-container {
@@ -479,6 +481,9 @@ input[type="range"] {
   font-size: 13px;
   font-weight: 600;
   margin: 10px 0 4px;
+  /* 配額不足提示是多行字串（\n 換行），長路徑仍允許自動折行 */
+  white-space: pre-line;
+  line-height: 1.5;
 }
 
 .rudy-offline-note {
@@ -517,8 +522,11 @@ input[type="range"] {
 #rudy-offline-progress-text {
   font-size: 12px;
   min-width: 88px;
+  max-width: 65%;
   text-align: right;
   color: #374151;
+  /* 空間不足警告字串較長，限制寬度並強制折行避免擠壓進度條 */
+  word-break: break-word;
 }
 
 .rudy-offline-actions {
@@ -1440,4 +1448,49 @@ input[type="range"] {
 #center-pin {
   visibility: hidden;
   pointer-events: none;
+}
+
+/* Map crosshair — 螢幕中央紅色十字，顯示地圖中心（z-index 17 高於地圖控制項，低於 popup） */
+#map-crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+  z-index: 17;
+  pointer-events: none;
+}
+
+#map-crosshair .cross-line-h,
+#map-crosshair .cross-line-v {
+  position: absolute;
+  background: #ff4d4f;
+}
+
+#map-crosshair .cross-line-h {
+  left: 0;
+  top: 50%;
+  width: 28px;
+  height: 2px;
+  transform: translateY(-50%);
+}
+
+#map-crosshair .cross-line-v {
+  top: 0;
+  left: 50%;
+  height: 28px;
+  width: 2px;
+  transform: translateX(-50%);
+}
+
+#map-crosshair .cross-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  transform: translate(-50%, -50%);
+  background: #ff4d4f;
+  border-radius: 50%;
 }

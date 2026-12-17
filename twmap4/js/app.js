@@ -199,6 +199,25 @@ function hideCenterPin() {
   centerPinOverlay.setPosition(undefined);
 }
 
+// Crosshair — 螢幕中央的紅色十字，表示地圖中心位置
+var crosshairEl = document.createElement('div');
+crosshairEl.id = 'map-crosshair';
+crosshairEl.innerHTML = '<div class="cross-line-h"></div><div class="cross-line-v"></div><div class="cross-dot"></div>';
+crosshairEl.setAttribute('role', 'img');
+crosshairEl.setAttribute('aria-label', '地圖中心');
+crosshairEl.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:17;pointer-events:none;display:block;';
+document.getElementById('map').appendChild(crosshairEl);
+
+// Info popup 開啟時隱藏十字，關閉後恢復顯示
+var pointPopupEl = document.getElementById('point-popup');
+if (pointPopupEl && typeof MutationObserver !== 'undefined') {
+  var crosshairObserver = new MutationObserver(function () {
+    var popupVisible = !pointPopupEl.classList.contains('hidden');
+    crosshairEl.style.display = popupVisible ? 'none' : 'block';
+  });
+  crosshairObserver.observe(pointPopupEl, { attributes: true, attributeFilter: ['class'] });
+}
+
 // （原本這裡有 updateCenterPin：moveend 時把圖釘吸回地圖中心。
 //   info window 改為置中後，地圖中心正好落在視窗背後，圖釘會整顆被遮住，
 //   因此改為讓圖釘一直錨定在點位上，跟著 popup 一起移動。）
@@ -1484,11 +1503,27 @@ function refreshRudyOfflineBtn() {
   });
 }
 
+// iOS/Safari 在下載期間切換 App 或鎖螢幕會暫停頁面並中斷 fetch（桌面版不會），
+// 離開頁面時提醒使用者回到本頁，回來時恢復下載中的狀態提示。
+document.addEventListener('visibilitychange', function () {
+  if (!rudyOfflineBusy || !rudyOfflineStatusEl) {
+    return;
+  }
+  rudyOfflineStatusEl.textContent = document.visibilityState === 'visible'
+    ? '下載中…（請保持頁面開啟，勿切換 App）'
+    : '已離開頁面，下載可能中斷，請回到本頁繼續';
+});
+
+// 配額不足的可操作提示（iOS Safari 每站 IndexedDB 預設僅約 50MB）
+const RUDY_QUOTA_HELP =
+  '儲存空間不足（封包約 316MB）\n' +
+  'iOS：設定 → Safari → 進階 → 網站資料 → 本站 → 增加儲存空間後重試';
+
 function downloadRudyOffline(archiveUrl) {
   setRudyBusy(true);
   setRudyProgress(0, null);
   if (rudyOfflineStatusEl) {
-    rudyOfflineStatusEl.textContent = '下載中…';
+    rudyOfflineStatusEl.textContent = '下載中…（請保持頁面開啟，勿切換 App）';
   }
   const onProgress = function (received, total) {
     setRudyProgress(received, total);
@@ -1496,18 +1531,32 @@ function downloadRudyOffline(archiveUrl) {
   const promise = archiveUrl
     ? window.vectorStyleApi.downloadPackage(archiveUrl, onProgress)
     : window.vectorStyleApi.downloadForStyle(rudyVectorStyleUrl(), onProgress);
-  return promise.then(function () {
+  return promise.then(function (st) {
     setRudyBusy(false);
-    clearRudyProgress();
     if (rudyOfflineStatusEl) {
       rudyOfflineStatusEl.textContent = '下載完成 ✓';
+    }
+    if (st && st.storageWarning) {
+      // 空間緊張但下載成功：在進度列顯示一次性警告（refreshRudyOfflineBtn
+      // 只改 status、不碰進度列），幾秒後自動收起
+      if (rudyOfflineProgressRow) {
+        rudyOfflineProgressRow.classList.remove('hidden');
+      }
+      if (rudyOfflineProgressText) {
+        rudyOfflineProgressText.textContent = '⚠ ' + st.storageWarning;
+      }
+      setTimeout(clearRudyProgress, 8000);
+    } else {
+      clearRudyProgress();
     }
     return refreshRudyOfflineBtn();
   }, function (err) {
     setRudyBusy(false);
     clearRudyProgress();
+    const isQuota = !!(err && (err.quotaError ||
+      err.name === 'QuotaExceededError' || err.code === 22));
     if (rudyOfflineStatusEl) {
-      rudyOfflineStatusEl.textContent = '下載失敗，請重試';
+      rudyOfflineStatusEl.textContent = isQuota ? RUDY_QUOTA_HELP : '下載失敗，請重試';
     }
     console.error('[twmap4] 魯地圖向量版離線封包下載失敗', err);
   });
