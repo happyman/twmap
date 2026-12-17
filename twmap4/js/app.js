@@ -58,7 +58,9 @@ const pointPopup = document.getElementById('point-popup');
 const pointPopupOverlay = new ol.Overlay({
   element: pointPopup,
   positioning: 'bottom-center',
-  offset: [0, -16],
+  // 底部留 40px 給 center pin：圖釘（#center-pin，實測高 36px）尖端錨定在點位上，
+  // popup 底部必須至少高於點位 36px，整顆圖釘才不會被 info window 蓋住
+  offset: [0, -40],
   stopEvent: true
 });
 map.addOverlay(pointPopupOverlay);
@@ -156,7 +158,7 @@ function centerPointPopup() {
   var vw = size[0];
   var vh = size[1];
   var off = pointPopupOverlay.getOffset() || [0, 0];
-  // positioning=bottom-center、offset=[0,-16]：popup 水平中心 = anchorX+offX，
+  // positioning=bottom-center、offset=[0,-40]：popup 水平中心 = anchorX+offX，
   // popup 底部 = anchorY+offY，垂直中心 = 底部 - popup 高度一半
   var desiredX = vw / 2 - off[0];
   var desiredY = vh / 2 + pointPopup.offsetHeight / 2 - off[1];
@@ -171,7 +173,10 @@ function centerPointPopup() {
   }
 }
 
-// Center pin — floating marker at map center, shown when popup is active
+// Center pin — 紅色圖釘，跟著點位（info window 錨點）顯示在視窗正下方。
+// info window 打開時會被 centerPointPopup() 平移到畫面中央，圖釘必須留在
+// 點位上（popup 底部 = 點位上方 40px，36px 高的圖釘正好完整落在中間）
+// 才不會被置中的視窗遮住，因此不在 moveend 時把它吸回畫面中央。
 var centerPinEl = document.createElement('div');
 centerPinEl.id = 'center-pin';
 centerPinEl.innerHTML = '<svg width="24" height="32" viewBox="0 0 24 32"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0z" fill="#dc2626" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="11" r="4" fill="#fff"/></svg>';
@@ -194,12 +199,9 @@ function hideCenterPin() {
   centerPinOverlay.setPosition(undefined);
 }
 
-function updateCenterPin() {
-  if (centerPinEl.style.visibility === 'hidden') return;
-  var c = ol.proj.toLonLat(map.getView().getCenter());
-  centerPinOverlay.setPosition(ol.proj.fromLonLat([c[0], c[1]]));
-}
-map.on('moveend', updateCenterPin);
+// （原本這裡有 updateCenterPin：moveend 時把圖釘吸回地圖中心。
+//   info window 改為置中後，地圖中心正好落在視窗背後，圖釘會整顆被遮住，
+//   因此改為讓圖釘一直錨定在點位上，跟著 popup 一起移動。）
 
 const layerControlsEl = document.getElementById('layer-controls');
 if (layerControlsEl) {
