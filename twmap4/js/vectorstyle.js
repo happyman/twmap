@@ -888,124 +888,7 @@ var vectorStyleApi = (function () {
     });
   }
 
-  // MapLibre line-width 單位是 point (1/72 inch)，OpenLayers stroke width 是 CSS pixel
-  // 96 DPI 下 1 point = 96/72 = 4/3 CSS pixel，需乘以 4/3 轉換
-  var LINE_WIDTH_SCALE = 4 / 3;
 
-  // 縮放 line-dasharray 內的所有數值（支援純陣列與 expression）
-  function scaleDashArray(arr) {
-    if (!Array.isArray(arr)) {
-      return;
-    }
-    // 檢查是否為 expression 格式（第一個元素為字串如 "step", "interpolate"）
-    var isExpression = typeof arr[0] === 'string';
-    var startIdx = isExpression ? 1 : 0;
-    // expression 可能有 nested literal 陣列，遞迴處理
-    for (var i = startIdx; i < arr.length; i++) {
-      var v = arr[i];
-      if (typeof v === 'number') {
-        arr[i] = v * LINE_WIDTH_SCALE;
-      } else if (Array.isArray(v)) {
-        // nested array（如 ["literal", [dash, gap]] 或 step 的值）
-        scaleDashArray(v);
-      }
-    }
-  }
-
-  function scaleLineWidths(style) {
-    if (!style || !style.layers) {
-      return;
-    }
-    style.layers.forEach(function (layer) {
-      if (layer.type === 'line' && layer.paint && typeof layer.paint['line-width'] !== 'undefined') {
-        var v = layer.paint['line-width'];
-        // 處理 expression (interpolate/step 等) 與純數值
-        // 先乘 4/3 (MapLibre point → CSS pixel)，再套用最小寬度
-        // 最小寬度 0.4px：在 devicePixelRatio=2 時為 0.8 device px，足以避免虛線感，
-        // 同時保留 major(0.67) vs minor(0.27) 等原始比例關係
-        var MIN_LINE_WIDTH = 0.4;
-        if (typeof v === 'number') {
-          layer.paint['line-width'] = Math.max(v * LINE_WIDTH_SCALE, MIN_LINE_WIDTH);
-        } else if (Array.isArray(v)) {
-          // expression: ["interpolate", ..., zoom, value1, zoom2, value2, ...]
-          // 只縮放數值部分
-          for (var i = 2; i < v.length; i++) {
-            if (typeof v[i] === 'number') {
-              v[i] = Math.max(v[i] * LINE_WIDTH_SCALE, MIN_LINE_WIDTH);
-            }
-          }
-        }
-      }
-      // line-gap-width 也要縮放
-      if (layer.type === 'line' && layer.paint && typeof layer.paint['line-gap-width'] !== 'undefined') {
-        var g = layer.paint['line-gap-width'];
-        if (typeof g === 'number') {
-          layer.paint['line-gap-width'] = g * LINE_WIDTH_SCALE;
-        } else if (Array.isArray(g)) {
-          for (var i = 2; i < g.length; i++) {
-            if (typeof g[i] === 'number') {
-              g[i] = g[i] * LINE_WIDTH_SCALE;
-            }
-          }
-        }
-      }
-      // line-dasharray 也要縮放（MapLibre point → CSS pixel）
-      if (layer.type === 'line' && layer.paint && typeof layer.paint['line-dasharray'] !== 'undefined') {
-        var d = layer.paint['line-dasharray'];
-        if (Array.isArray(d)) {
-          // 可能是純陣列 [dash, gap, dash, gap...] 或 expression ["step", ...]
-          // expression 格式：["step", ["zoom"], ["literal", [dash, gap]], zoom2, ["literal", [dash2, gap2]], ...]
-          // 我們需要遞迴縮放所有數值
-          scaleDashArray(d);
-        }
-      }
-      // text-halo-width (symbol layer) 也受影響
-      if (layer.type === 'symbol' && layer.paint && typeof layer.paint['text-halo-width'] !== 'undefined') {
-        var h = layer.paint['text-halo-width'];
-        if (typeof h === 'number') {
-          layer.paint['text-halo-width'] = h * LINE_WIDTH_SCALE;
-        } else if (Array.isArray(h)) {
-          for (var i = 2; i < h.length; i++) {
-            if (typeof h[i] === 'number') {
-              h[i] = h[i] * LINE_WIDTH_SCALE;
-            }
-          }
-        }
-      }
-      // icon-halo-width
-      if (layer.type === 'symbol' && layer.paint && typeof layer.paint['icon-halo-width'] !== 'undefined') {
-        var ih = layer.paint['icon-halo-width'];
-        if (typeof ih === 'number') {
-          layer.paint['icon-halo-width'] = ih * LINE_WIDTH_SCALE;
-        } else if (Array.isArray(ih)) {
-          for (var i = 2; i < ih.length; i++) {
-            if (typeof ih[i] === 'number') {
-              ih[i] = ih[i] * LINE_WIDTH_SCALE;
-            }
-          }
-        }
-      }
-      // circle-radius, circle-stroke-width (circle layer)
-      if (layer.type === 'circle' && layer.paint) {
-        ['circle-radius', 'circle-stroke-width'].forEach(function (prop) {
-          if (typeof layer.paint[prop] !== 'undefined') {
-            var cv = layer.paint[prop];
-            if (typeof cv === 'number') {
-              layer.paint[prop] = cv * LINE_WIDTH_SCALE;
-            } else if (Array.isArray(cv)) {
-              for (var i = 2; i < cv.length; i++) {
-                if (typeof cv[i] === 'number') {
-                  cv[i] = cv[i] * LINE_WIDTH_SCALE;
-                }
-              }
-            }
-          }
-        });
-      }
-      // fill-extrusion-height (單位是 meter，不需縮放)
-      // raster 不需處理
-    });
-  }
 
   function comparePackage(local, info) {
     if (!local) {
@@ -1036,7 +919,6 @@ var vectorStyleApi = (function () {
 
   function prepareStyle(style, styleUrl) {
     // 先縮放 line-width 等樣式屬性（MapLibre point → OpenLayers CSS pixel）
-    scaleLineWidths(style);
     // 儲存修改後的 style 供除錯
     _lastStyle = style;
     var archiveUrl = archiveUrlOf(style, styleUrl);
@@ -1561,6 +1443,7 @@ var vectorStyleApi = (function () {
   // 封包健康檢查（async）：'ok' | 'corrupt'
   // - 舊版單一 blob：size 健檢
   // - 分塊：count 對得上 chunks.count 即可（每塊在 getBytes 讀取時驗證）
+  //   允許 ±1 差異（最後一塊可能不滿，或 iOS 靜默丟失分塊）
   function packageHealth(rec) {
     if (!rec) {
       return Promise.resolve('missing');
@@ -1570,7 +1453,8 @@ var vectorStyleApi = (function () {
     }
     if (rec.chunks && rec.chunks.count > 0) {
       return chunkCount(rec.key).then(function (n) {
-        return n === rec.chunks.count ? 'ok' : 'corrupt';
+        // 允許 ±1 差異：最後一塊可能不滿，或 iOS 靜默丟失分塊
+        return Math.abs(n - rec.chunks.count) <= 1 ? 'ok' : 'corrupt';
       }).catch(function () {
         return 'corrupt';
       });

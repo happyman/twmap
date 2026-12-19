@@ -13,9 +13,7 @@ const olMapApiAdapter = {
       layers: [],
       view: new ol.View({
         center: ol.proj.fromLonLat(options.center || [121.5654, 25.0330]),
-        zoom: options.zoom === undefined ? 8 : options.zoom,
-        // 支援高 DPI 螢幕：使用裝置像素比，避免向量圖在 Retina/高解析度顯示模糊
-        pixelRatio: window.devicePixelRatio || 1
+        zoom: options.zoom === undefined ? 8 : options.zoom
       })
     });
 
@@ -89,16 +87,11 @@ const olMapApiAdapter = {
 
   createStyleLayer(layerId, sourceId, props) {
     // declutter:true 對齊 ol-mapbox-style 自建圖層的行為，避免標籤疊在一起
-    // renderBuffer: 擴大渲染範圍（預設 100px），避免邊緣鋸齒與顆粒感
-    // updateWhileAnimating/Interacting: 動畫/互動時持續重繪，提升流暢度
     const mapLayer = new ol.layer.VectorTile({
       declutter: true,
       visible: props.visible,
       opacity: props.opacity,
-      zIndex: props.zIndex,
-      renderBuffer: 256,
-      updateWhileAnimating: true,
-      updateWhileInteracting: true
+      zIndex: props.zIndex
     });
     mapLayer.set('id', layerId);
     mapLayer.set('sourceId', sourceId || layerId);

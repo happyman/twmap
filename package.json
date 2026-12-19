@@ -10,8 +10,8 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "build:prod": "MANIFEST_ENV=prod npx grunt twmap4-dist",
     "build:dev": "MANIFEST_ENV=dev npx grunt twmap4-dist",
-    "full-build:prod": "npx grunt full-build:prod",
-    "full-build:dev": "npx grunt full-build:dev"
+    "full-build:prod": "MANIFEST_ENV=prod npx grunt full-build:prod",
+    "full-build:dev": "MANIFEST_ENV=dev npx grunt full-build:dev"
   },
   "author": "happyman",
   "license": "GPL",
