@@ -1,0 +1,31 @@
+{
+  "name": "TWMap 地圖瀏覽器{{NAME_SUFFIX}}",
+  "short_name": "TWMap{{SHORT_SUFFIX}}",
+  "description": "台灣登山地圖瀏覽器，提供山友登山點位、行跡與歷史地圖。{{DESC_SUFFIX}}",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icons/twmap{{ICON_SUFFIX}}_192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/twmap{{ICON_SUFFIX}}_512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/twmap{{ICON_SUFFIX}}_maskable_512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

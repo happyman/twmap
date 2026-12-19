@@ -1,5 +1,14 @@
 
 module.exports = function(grunt) {
+	// 讀取 twmap4/config.ini，支援 MANIFEST_ENV 環境變數切換環境
+	const fs = require('fs');
+	const ini = require('ini');
+	const iniPath = 'twmap4/config.ini';
+	const iniContent = fs.existsSync(iniPath) ? fs.readFileSync(iniPath, 'utf-8') : '';
+	const iniData = iniContent ? ini.parse(iniContent) : {};
+	const env = process.env.MANIFEST_ENV || iniData.env?.default || 'prod';
+	const cfg = { ...iniData.manifest, ...(iniData.env?.[env] || {}) };
+
 	grunt.initConfig({
 		//copy: {
 		//  generated: {
@@ -21,15 +30,15 @@ module.exports = function(grunt) {
 		clean: {
 			files: [
 				'dist/twmap_gen/js/main.*.js',
-				'dist/twmap_gen/css/main.*.css',
+				'dist/twmap_gen/css/main.css',
 				'dist/twmap3/js/vender.*.js',
-				'dist/twmap3/css/twmap3.*.css'
+				'dist/twmap3/css/twmap3.css'
 			]
 		},
 		rsync: {
 			options: {
 				args: ["-av"],
-				exclude: [".git*","*.scss","node_modules"],
+				exclude: [".git*","*.scss","node_modules","tests"],
 				recursive: true
 			},
 			generated: {
@@ -101,6 +110,19 @@ module.exports = function(grunt) {
 				swapPath: '/tmp'
 			},
 			all: [ 'twmap3/**/*.php', 'twmap_gen/**/*.php', 'twmap4/**/*.php' ]
+		},
+		'string-replace': {
+			manifest: {
+				files: { 'dist/twmap4/manifest.json': 'twmap4/manifest.template.json' },
+				options: {
+					replacements: [
+						{ pattern: /\{\{NAME_SUFFIX\}\}/g, replacement: cfg.name_suffix || '' },
+						{ pattern: /\{\{SHORT_SUFFIX\}\}/g, replacement: cfg.short_suffix || '' },
+						{ pattern: /\{\{DESC_SUFFIX\}\}/g, replacement: cfg.desc_suffix || '' },
+						{ pattern: /\{\{ICON_SUFFIX\}\}/g, replacement: cfg.icon_suffix || '' }
+					]
+				}
+			}
 		}
 	});
 
@@ -114,6 +136,7 @@ module.exports = function(grunt) {
 	grunt.loadNpmTasks('grunt-contrib-jshint');
 	grunt.loadNpmTasks('grunt-phplint');
 	grunt.loadNpmTasks('grunt-contrib-clean');
+	grunt.loadNpmTasks('grunt-string-replace');
 
 	grunt.registerTask('default', [
 		'clean',
@@ -130,7 +153,39 @@ module.exports = function(grunt) {
 	]);
 
 	grunt.registerTask('twmap4-dist', [
-		'rsync:twmap4'
+		'rsync:twmap4',
+		'string-replace:manifest'
+	]);
+
+	// 完整建置 + dev manifest（開發環境部署用）
+	grunt.registerTask('full-build:dev', [
+		'clean',
+		'jshint',
+		'phplint',
+		'rsync:generated',
+		'rsync:twmap4',
+		'string-replace:manifest',
+		'useminPrepare',
+		'concat',
+		'uglify',
+		'cssmin',
+		'filerev',
+		'usemin',
+	]);
+
+	// 完整建置 + prod manifest（正式環境部署用）
+	grunt.registerTask('full-build:prod', [
+		'clean',
+		'jshint',
+		'phplint',
+		'rsync:generated',
+		'rsync:twmap4',
+		'string-replace:manifest',
+		'useminPrepare',
+		'concat',
+		'uglify',
+		'cssmin',
+		'filerev',
+		'usemin',
 	]);
 };
-

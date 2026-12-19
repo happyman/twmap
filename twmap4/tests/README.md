@@ -28,12 +28,20 @@
 3. sprite（圖示）與 glyph（文字標籤）只在「線上看過」時才會經 `cachedFetch` 入庫；
    只下載沒看過就離線 → 圖示/標籤全缺
 
+**根因 C（iPad iOS 17「下載完又像沒下載一樣」）**：WebKit/iOS 對**單筆超大 Blob 的
+IndexedDB 寫入會靜默失敗/消失** — 4.61 把 316MB blob 整顆塞在一筆 record：
+交易顯示成功、資料卻不見（或變 0 bytes），下次查狀態就像沒下載過。
+對策 = **分塊儲存**（`chunks` store，8MB × 40 筆，DB v2）+ 寫入後回讀驗證
+（分塊數 + 首塊大小），驗證失敗就清乾淨並讓下載 UI 顯示失敗；meta record
+不再內嵌 blob（永遠輕量可讀）。分塊讀取只抓涵蓋請求範圍的 1-2 塊。
+
 ## 修正內容（Phase 2，皆已驗證）
 
 | 檔案 | 修正 |
 |------|------|
 | `js/vectorstyle.js` | `getLocalBlob`/`getBytes`：blob 健檢（size>0 且 = rec.size），不健康就退回網路 Range 讀取；`short read` 也退回網路 |
 | `js/vectorstyle.js` | `loadScriptCached`：CDN 函式庫先抓文字存 IDB assets 再行內執行，離線從 IDB 還原；下載封包時 `prefetchStyleAssets` 順便抓 libs + sprite(4 檔) + glyph(3 fontstack × 256 range) |
+| `js/vectorstyle.js` | **分塊儲存**（根因 C）：`chunks` store（DB v2）8MB 分塊、逐批寫入、回讀驗證；`readLocalBytes` 只抓所需分塊；舊版單一 blob record 保留讀取相容；分塊缺損 → 狀態 corrupt + 讀取退網路 + 背景自癒 |
 | `js/vectorstyle.js` | `statusFromRecord` 加 `blobOk`/`blobSize`；`comparePackage` 對不健康 blob 一律回 `stale` → 線上時自動背景重下自癒 |
 | `js/vectorstyle.js` | `idbOp` 加 8s 逾時（Promise.race），IDB 卡死不再掛住 UI；`localBlobCache` 不快取被拒絕的 promise |
 | `js/olAdapter.js` | `applyTo` 結束後驗收 `getSource()`，仍為 null 就發 `vectorstyle:apply-failed` 事件 |
@@ -51,7 +59,9 @@
 | seed-truncated（64KB 截斷 blob） | ✅ 退回網路 | ✅ |
 | seed-missing（record 無 blob，對照組） | ✅ | ✅ |
 | offline + 0-byte blob（真 iOS 最壞情況） | ✅ 顯示「封包資料異常」+ 自動切回點陣 rudy（不再空白） | —（IDB-Blob 限制）|
-| 下載 → 離線 → **重新載入** → 選向量版 | ✅ 完整渲染（getBytes 讀本地 blob `PM` magic；Sprite/SpriteImage/Source/Tiles 快取零失誤） | —（IDB-Blob 限制）|
+| 下載 → 離線 → **重新載入** → 選向量版（分塊版） | ✅ 完整渲染（`getBytes` 走本地分塊 `PM` magic；Sprite/SpriteImage/Source/Tiles 快取零失誤；像素統計與單檔版完全一致） | —（IDB-Blob 限制）|
+| **分塊消失模擬**（刪 1 塊） | ✅ 狀態 `blobOk:false` → 面板「封包資料異常」紅閃點 → 缺塊範圍退網路 → 選向量版觸發背景自癒（9s 補回 40 塊） | — |
+| 舊版 4.61 單一 blob record | ✅ 讀取/狀態/壞記錄退網路全部相容（升級無痛） | ✅（seed-* 即此格式）|
 | 離線殼層 reload（SW waitUntil 修正） | ✅ index.php 進快取、離線開頁 ✅ | ✅ 同 |
 
 > WebKit（WPE headless）本建置無法把 Blob 寫入 IndexedDB（`tx.error=null`），

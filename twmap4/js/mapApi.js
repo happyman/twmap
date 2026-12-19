@@ -86,6 +86,10 @@ function createMapApi(adapter) {
 
     getMapInstance() {
       return adapter.getMapInstance();
+    },
+
+    getLayerInstance(layerId) {
+      return adapter.getLayerInstance(layerId);
     }
   };
 }

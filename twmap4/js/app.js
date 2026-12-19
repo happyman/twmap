@@ -1567,6 +1567,10 @@ function downloadRudyOffline(archiveUrl) {
     ? window.vectorStyleApi.downloadPackage(archiveUrl, onProgress)
     : window.vectorStyleApi.downloadForStyle(rudyVectorStyleUrl(), onProgress);
   return promise.then(function (st) {
+    // 下載 100% 後，串流寫入已完成大部分，這裡只剩驗證 + 寫 meta（秒級）
+    if (rudyOfflineStatusEl) {
+      rudyOfflineStatusEl.textContent = '正在完成…';
+    }
     setRudyBusy(false);
     if (rudyOfflineStatusEl) {
       rudyOfflineStatusEl.textContent = '下載完成 ✓';
@@ -1594,6 +1598,7 @@ function downloadRudyOffline(archiveUrl) {
       rudyOfflineStatusEl.textContent = isQuota ? RUDY_QUOTA_HELP : '下載失敗，請重試';
     }
     console.error('[twmap4] 魯地圖向量版離線封包下載失敗', err);
+    // 失敗時不呼叫 refreshRudyOfflineBtn，避免錯誤訊息被覆蓋
   });
 }
 
@@ -1697,6 +1702,16 @@ if (rudyOfflineBtn) {
           rudyOfflineDeleteBtn.classList.add('hidden');
           if (rudyOfflineDownloadBtn) {
             rudyOfflineDownloadBtn.textContent = '下載離線圖磚檔';
+          }
+          // 如果目前選的是向量版，重新套用樣式以從網路載入（本地資料已刪）
+          const bottom1Select = document.getElementById('bottom-layer-1-select');
+          if (bottom1Select && bottom1Select.value === 'rudy_vector') {
+            const layer = mapApi.getLayerInstance && mapApi.getLayerInstance('bottom-1');
+            if (layer && window.vectorStyleApi) {
+              window.vectorStyleApi.applyTo(layer, rudyVectorStyleUrl()).catch(function (err) {
+                console.error('[app] 刪除離線包後重新載入向量版失敗', err);
+              });
+            }
           }
         }).catch(function () {
           setRudyBusy(false);
