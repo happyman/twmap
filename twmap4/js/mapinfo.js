@@ -81,8 +81,8 @@
         lat_text = Math.round(p.y).toString();
       }
     }
-    var zoom = Math.round(map.getView().getZoom() || 0);
-    msgEl.innerHTML = '游標:' + grid + ':' + zoom + '/' + lng_text + '/' + lat_text;
+    var zoom = map.getView().getZoom() || 0;
+    msgEl.innerHTML = '游標:' + grid + ':' + zoom.toFixed(2) + '/' + lng_text + '/' + lat_text;
   }
 
   var lastCursor = { lon: null, lat: null };

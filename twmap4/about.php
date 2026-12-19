@@ -71,7 +71,8 @@ $login_role = ($st === true) ? 1 : 0;
   <div class="instructions">
     <strong>功能說明：</strong>
     <ul>
-      <li>產生地圖參數：左鍵點選會產生圖框，按下「產生」按鈕可將參數送往地圖產生器。
+      <li>產生地圖參數：
+	  參數中有 mode=picker 或按下上方列 "出圖" 之後，左鍵點選會產生圖框，按下「產生」按鈕可將參數送往地圖產生器。
           於選框中按下右鍵，可匯出範圍內點位。</li>
       <li>搜尋山頭、地標或座標：輸入關鍵字後點「到」或按 Enter</li>
        <ul><li>lat,lng :緯度,緯度 (用小數點方式)
@@ -89,11 +90,12 @@ $login_role = ($st === true) ? 1 : 0;
       <?php else: ?>
       <li>上載行跡：需登入後方可使用</li>
       <?php endif; ?>
+      <li>離線瀏覽魯地圖: 下載整包<a href='https://rudymap.tw/developers#web-pmtiles' target=_blank>魯地圖 pmtiles</a> 檔可於離現時使用 "魯地圖 向量版".
     </ul>
 
     <strong>軟體資訊：</strong>
     <ul>
-      <li>使用 OpenLayers 10.3.1 + OpenStreetMap 圖層+ 台灣歷史百年地圖 + NLSC 等圖層</li>
+      <li>使用 OpenLayers 10.3.1 + OpenStreetMap 、各式魯地圖圖層 + 台灣歷史百年地圖 + NLSC 等圖層</li>
       <li>版本：v<?= $ver ?></li> 從 v4.0 開始, AI 代理 kicks in.
       <?php if ($st === true): ?>
         <li>使用者 ID：<?= $_SESSION['uid'] ?></li>
