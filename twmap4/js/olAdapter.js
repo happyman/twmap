@@ -99,9 +99,24 @@ const olMapApiAdapter = {
       console.error('[olAdapter] vectorstyle.js 未載入，無法套用 ' + layerConfig.style);
       return;
     }
-    window.vectorStyleApi.applyTo(mapLayer, layerConfig.style).catch(function (err) {
-      console.error('[olAdapter] 套用樣式失敗: ' + layerConfig.style, err);
-    });
+    window.vectorStyleApi.applyTo(mapLayer, layerConfig.style)
+      .catch(function (err) {
+        console.error('[olAdapter] 套用樣式失敗: ' + layerConfig.style, err);
+      })
+      .then(function () {
+        // applyTo 結束後確認圖層真的有 source：ol-mapbox-style 建 source
+        // 失敗時不會 reject（setSource(undefined)），要在這裡驗收
+        if (typeof mapLayer.getSource !== 'function' || mapLayer.getSource() === null) {
+          console.error('[olAdapter] 向量樣式套用後仍無 source: ' + layerConfig.style);
+          // 交給 app 層顯示提示並降級（切回點陣底圖）
+          document.dispatchEvent(new CustomEvent('vectorstyle:apply-failed', {
+            detail: {
+              layerId: mapLayer.get('id'),
+              style: layerConfig.style
+            }
+          }));
+        }
+      });
   },
 
   createTileSource(layerConfig) {

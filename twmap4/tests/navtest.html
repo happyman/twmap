@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>SW nav debug</title></head>
+<body>
+<div id="msg">no messages</div>
+<img src="./icon-missing.png" alt="">
+<script>
+navigator.serviceWorker.addEventListener('message', function (e) {
+  var el = document.getElementById('msg');
+  el.textContent += '\n' + JSON.stringify(e.data);
+});
+navigator.serviceWorker.register('./sw-debug.js').then(function () {
+  document.getElementById('msg').textContent = 'registered';
+}).catch(function (e) {
+  document.getElementById('msg').textContent = 'register FAIL ' + e;
+});
+</script>
+</body></html>

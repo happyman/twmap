@@ -344,7 +344,7 @@ input[type="range"] {
   background: #16a34a;
 }
 
-/* 圓點語意：無點=已下載且最新(downloaded/fresh/unknown)、紅=未下載(none)、橘=有新版(stale) */
+/* 圓點語意：無點=已下載且最新(downloaded/fresh/unknown)、紅=未下載(none)、橘=有新版(stale)、紅閃=資料異常(corrupt) */
 #rudy-vector-offline-btn[data-state="none"] .offline-btn-dot {
   display: block;
   background: #dc2626;
@@ -353,6 +353,12 @@ input[type="range"] {
 #rudy-vector-offline-btn[data-state="stale"] .offline-btn-dot {
   display: block;
   background: #d97706;
+}
+
+#rudy-vector-offline-btn[data-state="corrupt"] .offline-btn-dot {
+  display: block;
+  background: #dc2626;
+  animation: rudy-offline-pulse 1s ease-in-out infinite;
 }
 
 #rudy-vector-offline-btn[data-state="downloading"] .offline-btn-dot {

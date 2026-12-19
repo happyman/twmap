@@ -50,12 +50,58 @@ var vectorStyleApi = (function () {
     return scriptPromises[src];
   }
 
+  // 行內執行腳本文字（本站無 CSP；UMD 函式庫會掛到 window）
+  function runScriptText(code) {
+    var el = document.createElement('script');
+    el.text = code;
+    document.head.appendChild(el);
+  }
+
+  // CDN 函式庫（olms/pmtiles）是跨網域資源，service worker 快取不到，
+  // 離線時 <script src> 一定失敗 → 向量版永遠無法離線啟動。
+  // 改為：線上抓文字 → 存 IDB assets → 行內執行；離線/失敗退回本地備份；
+  // 連本地備份都沒有才用 <script src>（首次使用且離線的情境）。
+  function loadScriptCached(src) {
+    if (!scriptPromises[src]) {
+      scriptPromises[src] = (function () {
+        var network = isOffline()
+          ? Promise.reject(new Error('離線，使用本地函式庫備份: ' + src))
+          : fetch(src, { cache: 'no-cache' });
+        return network.then(function (resp) {
+          if (!resp || !resp.ok) {
+            throw new Error('載入失敗: HTTP ' + (resp && resp.status) + ' ' + src);
+          }
+          return resp.text().then(function (text) {
+            // 快取失敗（例如配額不足）不影響本次執行
+            saveAsset(src, new Blob([text], { type: 'text/javascript' }),
+              'text/javascript', resp.headers.get('ETag')).catch(function () { });
+            runScriptText(text);
+          });
+        }).catch(function (err) {
+          return assetGet(assetKeyOf(src)).then(function (rec) {
+            if (rec && rec.blob) {
+              return blobText(rec.blob).then(runScriptText);
+            }
+            throw err;
+          });
+        }).catch(function (err) {
+          // 本地也沒有：退回 <script src> 直接載（並保留錯誤語意）
+          delete scriptPromises[src];
+          return loadScript(src).catch(function () {
+            throw err;
+          });
+        });
+      })();
+    }
+    return scriptPromises[src];
+  }
+
   var olmsPromise = null;
   function loadOlms() {
     if (!olmsPromise) {
       // shim 必須在 olms.js 執行前完成（UMD 載入時就把 ol.* 綁進 factory 參數）
       shimOlGlobals();
-      olmsPromise = loadScript(OLMS_URL).then(function () {
+      olmsPromise = loadScriptCached(OLMS_URL).then(function () {
         if (!window.olms) {
           throw new Error('ol-mapbox-style 未註冊 window.olms');
         }
@@ -111,7 +157,7 @@ var vectorStyleApi = (function () {
   var pmtilesPromise = null;
   function loadPmtiles() {
     if (!pmtilesPromise) {
-      pmtilesPromise = loadScript(PMTILES_URL).then(function () {
+      pmtilesPromise = loadScriptCached(PMTILES_URL).then(function () {
         if (!window.pmtiles || !window.pmtiles.PMTiles) {
           throw new Error('pmtiles 未註冊 window.pmtiles');
         }
@@ -201,47 +247,59 @@ var vectorStyleApi = (function () {
     }
   }
 
-  function idbOp(db, storeName, mode, op) {
-    return new Promise(function (resolve, reject) {
-      var tx;
-      var req;
-      var reqResult;
-      var reqError = null;
-      try {
-        tx = db.transaction(storeName, mode);
-        req = op(tx.objectStore(storeName));
-      } catch (e) {
-        reject(e);
-        return;
-      }
-      req.onsuccess = function () {
-        // 先記結果，等 tx.oncomplete 才 resolve：WebKit 對配額不足有時是
-        // req success 之後 transaction 才 abort（資料被回滾），若立刻 resolve
-        // 就會誤判下載成功。監聽 tx.onabort 才不會 promise 永不 settle（畫面卡「下載中」）。
-        reqResult = req.result;
-      };
-      req.onerror = function (event) {
-        // 改由我們 reject；不阻止預設的話 transaction 會 abort，走下面的 onabort
-        if (event && typeof event.preventDefault === 'function') {
-          event.preventDefault();
-        }
-        reqError = req.error || makeIdbError('IndexedDB request failed', 'UnknownError');
-      };
-      tx.oncomplete = function () {
-        if (reqError) {
-          reject(reqError);
-        } else {
-          resolve(reqResult);
-        }
-      };
-      tx.onabort = function () {
-        reject(reqError || tx.error || makeIdbError('Transaction aborted', 'AbortError'));
-      };
-      tx.onerror = function () {
-        // tx 層錯誤通常緊接 abort；先 reject 取第一個錯誤資訊（重複 reject 無害）
-        reject(reqError || tx.error || makeIdbError('Transaction error', 'AbortError'));
-      };
+  // IDB 操作逾時包裝（約 8 秒），防止異常時 promise 永不結束導致 UI 卡住
+  function idbTimeout(ms) {
+    return new Promise(function (_, reject) {
+      setTimeout(function () {
+        reject(new Error('IndexedDB operation timeout (' + ms + 'ms)'));
+      }, ms);
     });
+  }
+
+  function idbOp(db, storeName, mode, op) {
+    return Promise.race([
+      new Promise(function (resolve, reject) {
+        var tx;
+        var req;
+        var reqResult;
+        var reqError = null;
+        try {
+          tx = db.transaction(storeName, mode);
+          req = op(tx.objectStore(storeName));
+        } catch (e) {
+          reject(e);
+          return;
+        }
+        req.onsuccess = function () {
+          // 先記結果，等 tx.oncomplete 才 resolve：WebKit 對配額不足有時是
+          // req success 之後 transaction 才 abort（資料被回滾），若立刻 resolve
+          // 就會誤判下載成功。監聽 tx.onabort 才不會 promise 永不 settle（畫面卡「下載中」）。
+          reqResult = req.result;
+        };
+        req.onerror = function (event) {
+          // 改由我們 reject；不阻止預設的話 transaction 會 abort，走下面的 onabort
+          if (event && typeof event.preventDefault === 'function') {
+            event.preventDefault();
+          }
+          reqError = req.error || makeIdbError('IndexedDB request failed', 'UnknownError');
+        };
+        tx.oncomplete = function () {
+          if (reqError) {
+            reject(reqError);
+          } else {
+            resolve(reqResult);
+          }
+        };
+        tx.onabort = function () {
+          reject(reqError || tx.error || makeIdbError('Transaction aborted', 'AbortError'));
+        };
+        tx.onerror = function () {
+          // tx 層錯誤通常緊接 abort；先 reject 取第一個錯誤資訊（重複 reject 無害）
+          reject(reqError || tx.error || makeIdbError('Transaction error', 'AbortError'));
+        };
+      }),
+      idbTimeout(8000)
+    ]);
   }
 
   function withStore(storeName, useDb, useMem) {
@@ -347,12 +405,36 @@ var vectorStyleApi = (function () {
   }
 
   // 本地 Blob 記憶體快取（同 session 只開一次 IDB）
+  // 只快取有效 blob：size > 0、且若 rec.size 存在則必須一致；異常/驗證失敗不快取、可重試
   var localBlobCache = {};
+
+  // 判斷 record 內的 blob 是否可用（僅讀 size 屬性，不存取內容）
+  function blobHealthy(rec) {
+    if (!rec || !rec.blob) {
+      return false;
+    }
+    var blob = rec.blob;
+    // blob 必須可讀、非空
+    if (typeof blob.size !== 'number' || blob.size <= 0) {
+      return false;
+    }
+    // 若 record 有 size，blob 大小必須一致（截斷/受損檔不信任）
+    if (typeof rec.size === 'number' && rec.size !== blob.size) {
+      return false;
+    }
+    return true;
+  }
+
   function getLocalBlob(key) {
     if (!localBlobCache[key]) {
-      localBlobCache[key] = pkgGet(key).then(function (rec) {
-        return rec && rec.blob ? rec.blob : null;
+      var p = pkgGet(key).then(function (rec) {
+        return blobHealthy(rec) ? rec.blob : null;
       });
+      // 不快取被拒絕/驗證失敗的 promise，下次呼叫時重試
+      p.catch(function () {
+        delete localBlobCache[key];
+      });
+      localBlobCache[key] = p;
     }
     return localBlobCache[key];
   }
@@ -691,6 +773,11 @@ var vectorStyleApi = (function () {
     if (!local) {
       return 'not-downloaded';
     }
+    // 本地 blob 損毀（0 bytes 或與 record size 不符）一律視為 stale：
+    // 線上時 prepareStyle 會觸發背景下載自癒，離線時 UI 也會提示重新下載
+    if (!blobHealthy(local)) {
+      return 'stale';
+    }
     if (info) {
       if (local.etag && info.etag) {
         return local.etag === info.etag ? 'fresh' : 'stale';
@@ -755,12 +842,7 @@ var vectorStyleApi = (function () {
   CachingSource.prototype.getBytes = function (offset, length, signal) {
     var url = this.url;
     var key = archiveKeyOf(url);
-    return getLocalBlob(key).then(function (blob) {
-      if (blob) {
-        return blob.slice(offset, offset + length).arrayBuffer().then(function (data) {
-          return { data: data, etag: undefined };
-        });
-      }
+    function fetchRange() {
       return fetch(url, {
         headers: { Range: 'bytes=' + offset + '-' + (offset + length - 1) },
         signal: signal,
@@ -770,9 +852,27 @@ var vectorStyleApi = (function () {
           throw new Error('PMTiles 讀取失敗: HTTP ' + resp.status + ' ' + url);
         }
         return resp.arrayBuffer().then(function (data) {
+          if (data.byteLength !== length) {
+            throw new Error('PMTiles 讀取失敗: short read ' + data.byteLength + '/' + length + ' ' + url);
+          }
           return { data: data, etag: resp.headers.get('ETag') || undefined };
         });
       });
+    }
+    return getLocalBlob(key).then(function (blob) {
+      if (blob) {
+        return blob.slice(offset, offset + length).arrayBuffer().then(function (data) {
+          if (data.byteLength !== length) {
+            // 本地 blob 不足以滿足請求，回退至網路
+            return fetchRange();
+          }
+          return { data: data, etag: undefined };
+        }, function () {
+          // blob.slice 或 arrayBuffer 失敗（例如非 Blob 物件），回退至網路
+          return fetchRange();
+        });
+      }
+      return fetchRange();
     });
   };
 
@@ -845,8 +945,12 @@ var vectorStyleApi = (function () {
   }
 
   function statusFromRecord(rec) {
+    var blob = rec.blob || null;
     return {
       downloaded: true,
+      // 本地 blob 是否可用（僅讀 size 屬性，不存取內容）
+      blobOk: blobHealthy(rec),
+      blobSize: blob && typeof blob.size === 'number' ? blob.size : null,
       key: rec.key,
       url: rec.url || null,
       size: rec.size || null,
@@ -1051,7 +1155,76 @@ var vectorStyleApi = (function () {
     });
   }
 
+  // 下載封包時順便把離線瀏覽需要的周邊資源抓齊（fire-and-forget）：
+  // olms/pmtiles CDN 函式庫、sprite 圖示、glyph 文字。
+  function prefetchStyleAssets(styleUrl) {
+    // CDN 函式庫（樣式 JSON 由 fetchStyle 存入 assets）
+    Promise.all([loadOlms(), loadPmtiles()]).catch(function (err) {
+      console.warn('[vectorstyle] 函式庫預先快取失敗（離線啟動可能不可用）', err);
+    });
+    // sprite 與 glyph（幾 MB，秒級）
+    fetchStyle(styleUrl).then(function (style) {
+      var jobs = [];
+      var sprite = style.sprite;
+      var bases = [];
+      if (typeof sprite === 'string') {
+        bases.push(sprite);
+      } else if (sprite && sprite.length) {
+        sprite.forEach(function (s) {
+          if (s && s.url) {
+            bases.push(s.url);
+          }
+        });
+      }
+      bases.forEach(function (base) {
+        ['.json', '.png', '@2x.json', '@2x.png'].forEach(function (suf) {
+          jobs.push(cachedFetch(base + suf).catch(function () {
+            // 分流器不可用時改試鏡像站（checkSprite 同款策略）
+            return resolveMirror(base + '.json').then(function (m) {
+              return cachedFetch(m.replace(/\.json$/, '') + suf);
+            });
+          }).catch(function () { /* 抓不到就離線時無圖示（可降級） */ }));
+        });
+      });
+      var glyphs = style.glyphs;
+      if (glyphs && glyphs.indexOf('{fontstack}') >= 0 && glyphs.indexOf('{range}') >= 0) {
+        var fonts = {};
+        (style.layers || []).forEach(function (l) {
+          var tf = l && l.layout && l.layout['text-font'];
+          if (tf && tf.length) {
+            fonts[tf[0]] = true;
+          }
+        });
+        Object.keys(fonts).forEach(function (font) {
+          for (var r = 0; r < 256; r++) {
+            var url = glyphs
+              .replace('{fontstack}', encodeURIComponent(font))
+              .replace('{range}', r * 256 + '-' + (r * 256 + 255));
+            jobs.push(cachedFetch(url).catch(function () { /* 單段失敗不影響其他 */ }));
+          }
+        });
+      }
+      // 並發限制 6，禮貌不佔頻寬
+      var i = 0;
+      function next() {
+        if (i >= jobs.length) {
+          return Promise.resolve();
+        }
+        var j = jobs[i++];
+        return j.then(next, next);
+      }
+      var starters = [];
+      for (var k = 0; k < Math.min(6, jobs.length); k++) {
+        starters.push(next());
+      }
+      return Promise.all(starters);
+    }).catch(function (err) {
+      console.warn('[vectorstyle] 離線周邊資源預先快取失敗', err);
+    });
+  }
+
   function downloadForStyle(styleUrl, onProgress) {
+    prefetchStyleAssets(styleUrl);
     return resolveArchiveForStyle(styleUrl).then(function (archiveUrl) {
       return downloadPackage(archiveUrl, onProgress);
     });
@@ -1108,6 +1281,7 @@ var vectorStyleApi = (function () {
     CachingSource: CachingSource,
     downloadPackage: downloadPackage,
     downloadForStyle: downloadForStyle,
+    prefetchStyleAssets: prefetchStyleAssets,
     getPackageStatus: getPackageStatus,
     getStylePackageStatus: getStylePackageStatus,
     checkForUpdate: checkForUpdate,

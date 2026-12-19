@@ -1380,13 +1380,14 @@ function formatOfflineDate(ts) {
 function setRudyBtnState(state) {
   if (rudyOfflineBtn) {
     rudyOfflineBtn.dataset.state = state;
-    // 圓點語意：無點=已下載且最新、紅=未下載、橘=有新版（aria-label 同步供讀屏）
+    // 圓點語意：無點=已下載且最新、紅=未下載、橘=有新版、紅閃=資料異常（aria-label 同步供讀屏）
     const labels = {
       none: '魯地圖向量版離線圖磚檔（尚未下載）',
       downloaded: '魯地圖向量版離線圖磚檔（已下載）',
       fresh: '魯地圖向量版離線圖磚檔（已下載，已是最新）',
       stale: '魯地圖向量版離線圖磚檔（已下載，有新版可更新）',
-      downloading: '魯地圖向量版離線圖磚檔（下載中）'
+      downloading: '魯地圖向量版離線圖磚檔（下載中）',
+      corrupt: '魯地圖向量版離線圖磚檔（資料異常，請重新下載）'
     };
     if (labels[state]) {
       rudyOfflineBtn.setAttribute('aria-label', labels[state]);
@@ -1474,6 +1475,23 @@ function refreshRudyOfflineBtn() {
       }
       return;
     }
+    // record 存在但 blob 損毀（0 bytes 或大小不符）：明確標示異常，
+    // 讓使用者知道要重新下載（線上時 prepareStyle 也會背景下載自癒）
+    if (st.blobOk === false) {
+      setRudyBtnState('corrupt');
+      if (rudyOfflineStatusEl) {
+        rudyOfflineStatusEl.textContent = st.blobSize
+          ? '封包資料異常（' + formatOfflineSize(st.blobSize) + '）· 請重新下載'
+          : '封包資料異常（0 bytes）· 請重新下載';
+      }
+      if (rudyOfflineDeleteBtn) {
+        rudyOfflineDeleteBtn.classList.remove('hidden');
+      }
+      if (rudyOfflineDownloadBtn) {
+        rudyOfflineDownloadBtn.textContent = '重新下載';
+      }
+      return;
+    }
     setRudyBtnState('downloaded');
     if (rudyOfflineStatusEl) {
       rudyOfflineStatusEl.textContent =
@@ -1512,6 +1530,23 @@ document.addEventListener('visibilitychange', function () {
   rudyOfflineStatusEl.textContent = document.visibilityState === 'visible'
     ? '下載中…（請保持頁面開啟，勿切換 App）'
     : '已離開頁面，下載可能中斷，請回到本頁繼續';
+});
+
+// 向量樣式套用失敗（例如離線且本地封包損毀）：不再只有 console.error，
+// 改為明確提示並把底圖切回點陣魯地圖，避免畫面只剩紙色空白
+document.addEventListener('vectorstyle:apply-failed', function (evt) {
+  const detail = evt.detail || {};
+  const layerId = detail.layerId;
+  const select = layerId === 'bottom-1'
+    ? document.getElementById('bottom-layer-1-select')
+    : layerId === 'bottom-2' ? document.getElementById('bottom-layer-2-select') : null;
+  if (select && select.value === 'rudy_vector') {
+    select.value = 'rudy';
+    select.dispatchEvent(new Event('change'));
+    if (rudyOfflineStatusEl) {
+      rudyOfflineStatusEl.textContent = '向量版無法套用（資料異常或離線），已切回點陣魯地圖';
+    }
+  }
 });
 
 // 儲存扣打不足的可操作提示（iOS Safari 每站 IndexedDB 預設僅約 50MB）

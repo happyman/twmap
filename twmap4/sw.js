@@ -1,5 +1,5 @@
 /* TWMap service worker - app shell cache (installability + offline fallback) */
-var CACHE_NAME = 'twmap4-shell-v8';
+var CACHE_NAME = 'twmap4-shell-v9';
 
 function cacheAbsolutePath(path) {
   return new URL(path, self.location.href).href;
@@ -57,7 +57,8 @@ function offlineResponse() {
   });
 }
 
-function handleFetch(request) {
+function handleFetch(event) {
+  var request = event.request;
   return Promise.resolve().then(function () {
     if (request.mode === 'navigate') {
       // 以剝除 query 的路徑為鍵快取這頁，離線時回退到上次成功載入的版本
@@ -66,9 +67,14 @@ function handleFetch(request) {
       return fetch(request).then(function (networkResponse) {
         if (networkResponse && networkResponse.ok) {
           var copy = networkResponse.clone();
-          caches.open(CACHE_NAME).then(function (cache) {
-            cache.put(shellKey, copy);
-          }).catch(function () { /* 快取失敗不影響本次導航 */ });
+          // waitUntil 保證 SW 活到寫入完成：WebKit/Safari 在 respondWith
+          // 結束後會立刻回收 SW，浮動的 cache.put 永遠不會執行，
+          // 導致離線重新載入只拿到 503 fallback（殼層快取一直是空的）。
+          event.waitUntil(
+            caches.open(CACHE_NAME).then(function (cache) {
+              return cache.put(shellKey, copy);
+            }).catch(function () { /* 快取失敗不影響本次導航 */ })
+          );
         }
         return networkResponse;
       }).catch(function () {
@@ -89,9 +95,11 @@ function handleFetch(request) {
     return fetch(request).then(function (response) {
       if (response && response.ok) {
         var copy = response.clone();
-        caches.open(CACHE_NAME).then(function (cache) {
-          cache.put(cacheKey, copy);
-        });
+        event.waitUntil(
+          caches.open(CACHE_NAME).then(function (cache) {
+            return cache.put(cacheKey, copy);
+          }).catch(function () { /* 快取失敗不影響本次載入 */ })
+        );
       }
       return response;
     }).catch(function () {
@@ -117,5 +125,5 @@ self.addEventListener('fetch', function (event) {
   if (!isCacheablePath(url.pathname)) {
     return;
   }
-  event.respondWith(handleFetch(request));
+  event.respondWith(handleFetch(event));
 });
